@@ -27,8 +27,14 @@
   box-sizing: border-box;
 }
 
+html {
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
+  min-height: 100dvh;
+  overflow-x: clip;
   background-color: var(--cream);
   background-image: radial-gradient(var(--carbon-a10) 1px, transparent 1px);
   background-size: 3px 3px;

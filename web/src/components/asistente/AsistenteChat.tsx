@@ -1,28 +1,17 @@
 // Isla del asistente de compras con IA ("Vinny"). Se monta en todas las
 // páginas de la tienda con client:idle, así que no compite con lo que se ve
-// primero. Un botón flotante abre el chat; las respuestas vienen del
-// microservicio agente/ (Gemini con herramientas), a través de /api/agente.
-//
-// - La conversación sigue entre páginas: su id se guarda en sessionStorage
-//   y al reabrir se baja el historial del servidor.
-// - Las tarjetas de productos que encuentra el asistente se pueden agregar
-//   al carrito ahí mismo.
-// - El texto del asistente se muestra con un formato mínimo (párrafos, listas
-//   y **negritas**) armado con elementos de React: nunca se inserta HTML.
+// primero.
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { enviarMensaje, verConversacion, type MensajeChat, type ProductoSugerido } from "../../lib/agente.ts";
 import { dinero } from "../../lib/formato.ts";
 import { imagen } from "../../lib/imagen.ts";
 import { mensajeDe } from "../../lib/tipos.ts";
 import { useCartStore } from "../../stores/cart.ts";
+import { rutaEnIdioma, t, type Locale } from "../../i18n/index.ts";
+import { traducirTextoCatalogo } from "../../i18n/catalogo.ts";
 import "../../styles/asistente.css";
 
 const CLAVE = "vinylink-asistente";
-const SUGERENCIAS = ["¿Qué audífonos inalámbricos tienen?", "Recomiéndame un vinilo de rock", "¿Dónde está mi pedido?"];
-const BIENVENIDA: MensajeChat = {
-  rol: "asistente",
-  texto: "¡Hola! Soy Vinny, el asistente de VinyLink. Te ayudo a encontrar discos, audífonos e instrumentos, o a revisar tus pedidos. ¿Qué buscas?",
-};
 
 const leerId = (): string | null => {
   try {
@@ -41,12 +30,12 @@ const guardarId = (id: string | null) => {
 };
 
 // **negritas** y rutas de la tienda (/login, /carrito, /perfil) como enlaces.
-function enLinea(texto: string): ReactNode[] {
+function enLinea(texto: string, locale: Locale): ReactNode[] {
   return texto.split(/(\*\*[^*]+\*\*|\/(?:login|carrito|perfil|checkout)\b)/g).map((parte, i) => {
     if (parte.startsWith("**") && parte.endsWith("**")) return <strong key={i}>{parte.slice(2, -2)}</strong>;
     if (/^\/(login|carrito|perfil|checkout)$/.test(parte))
       return (
-        <a key={i} href={parte}>
+        <a key={i} href={rutaEnIdioma(locale, parte.slice(1))}>
           {parte}
         </a>
       );
@@ -54,7 +43,7 @@ function enLinea(texto: string): ReactNode[] {
   });
 }
 
-function Formato({ texto }: { texto: string }) {
+function Formato({ texto, locale }: { texto: string; locale: Locale }) {
   const bloques: ReactNode[] = [];
   let lista: string[] = [];
   const cerrarLista = () => {
@@ -62,7 +51,7 @@ function Formato({ texto }: { texto: string }) {
       bloques.push(
         <ul key={bloques.length}>
           {lista.map((li, i) => (
-            <li key={i}>{enLinea(li)}</li>
+            <li key={i}>{enLinea(li, locale)}</li>
           ))}
         </ul>
       );
@@ -75,45 +64,56 @@ function Formato({ texto }: { texto: string }) {
       continue;
     }
     cerrarLista();
-    if (linea.trim()) bloques.push(<p key={bloques.length}>{enLinea(linea.replace(/^#+\s*/, ""))}</p>);
+    if (linea.trim()) bloques.push(<p key={bloques.length}>{enLinea(linea.replace(/^#+\s*/, ""), locale)}</p>);
   }
   cerrarLista();
   return <>{bloques}</>;
 }
 
-function Tarjetas({ productos }: { productos: ProductoSugerido[] }) {
+function Tarjetas({ productos, locale }: { productos: ProductoSugerido[]; locale: Locale }) {
   const agregar = useCartStore((s) => s.agregarProducto);
   const [agregados, setAgregados] = useState<Set<string>>(new Set());
+  const tr = t(locale).asistente;
   return (
     <ul className="asistente__productos">
-      {productos.map((p) => (
-        <li key={p.id} className="asistente__producto">
-          <img src={imagen(p.imagen, 96)} alt="" width={48} height={48} loading="lazy" />
-          <span className="asistente__producto-info">
-            <strong>{p.nombre}</strong>
-            <span>{dinero(p.precio)}</span>
-          </span>
-          <button
-            type="button"
-            className="btn btn--chico"
-            disabled={agregados.has(p.id)}
-            onClick={() => {
-              agregar({ id: p.id, nombre: p.nombre, precio: p.precio, imagen: p.imagen }, 1);
-              setAgregados((s) => new Set(s).add(p.id));
-            }}
-            aria-label={`Agregar ${p.nombre} al carrito`}
-          >
-            {agregados.has(p.id) ? "✓ Agregado" : "Agregar"}
-          </button>
-        </li>
-      ))}
+      {productos.map((p) => {
+        const nombre = traducirTextoCatalogo(p.nombre, locale);
+        return (
+          <li key={p.id} className="asistente__producto">
+            <img src={imagen(p.imagen, 96)} alt="" width={48} height={48} loading="lazy" />
+            <span className="asistente__producto-info">
+              <strong>{nombre}</strong>
+              <span>{dinero(p.precio, locale)}</span>
+            </span>
+            <button
+              type="button"
+              className="btn btn--chico"
+              disabled={agregados.has(p.id)}
+              onClick={() => {
+                agregar({ id: p.id, nombre: p.nombre, precio: p.precio, imagen: p.imagen }, 1);
+                setAgregados((s) => new Set(s).add(p.id));
+              }}
+              aria-label={tr.agregarAria(nombre)}
+            >
+              {agregados.has(p.id) ? tr.agregado : tr.agregar}
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-export default function AsistenteChat() {
+interface Props {
+  locale?: Locale;
+}
+
+export default function AsistenteChat({ locale = "es" }: Props) {
+  const tr = t(locale).asistente;
+  const bienvenida: MensajeChat = { rol: "asistente", texto: tr.bienvenida };
+
   const [abierto, setAbierto] = useState(false);
-  const [mensajes, setMensajes] = useState<MensajeChat[]>([BIENVENIDA]);
+  const [mensajes, setMensajes] = useState<MensajeChat[]>([bienvenida]);
   const [conversacionId, setConversacionId] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [pensando, setPensando] = useState(false);
@@ -124,7 +124,6 @@ export default function AsistenteChat() {
   const final = useRef<HTMLDivElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
 
-  // Al abrir por primera vez, se recupera la conversación de esta sesión.
   useEffect(() => {
     if (!abierto || historialCargado) return;
     setHistorialCargado(true);
@@ -133,9 +132,9 @@ export default function AsistenteChat() {
     verConversacion(guardado)
       .then((r) => {
         setConversacionId(r.conversacionId);
-        setMensajes([BIENVENIDA, ...r.mensajes]);
+        setMensajes([bienvenida, ...r.mensajes]);
       })
-      .catch(() => guardarId(null)); // vencida o de otra sesión: se empieza de nuevo
+      .catch(() => guardarId(null));
   }, [abierto, historialCargado]);
 
   useEffect(() => {
@@ -169,7 +168,6 @@ export default function AsistenteChat() {
       setMensajes((m) => [...m, { rol: "asistente", texto: r.respuesta, productos: r.productos }]);
     } catch (err) {
       setError(mensajeDe(err));
-      // El mensaje no se procesó: se regresa al cuadro de texto para reintentar.
       setMensajes((m) => m.slice(0, -1));
       setTexto(limpio);
     } finally {
@@ -186,7 +184,7 @@ export default function AsistenteChat() {
   function nueva() {
     guardarId(null);
     setConversacionId(null);
-    setMensajes([BIENVENIDA]);
+    setMensajes([bienvenida]);
     setError(null);
     entrada.current?.focus();
   }
@@ -202,7 +200,7 @@ export default function AsistenteChat() {
         onClick={() => setAbierto((a) => !a)}
       >
         <span aria-hidden="true">{abierto ? "✕" : "💬"}</span>
-        <span className="asistente__boton-texto">{abierto ? "Cerrar" : "Pregúntale a Vinny"}</span>
+        <span className="asistente__boton-texto">{abierto ? tr.cerrar : tr.abrir}</span>
       </button>
 
       {abierto && (
@@ -210,24 +208,24 @@ export default function AsistenteChat() {
           <header className="asistente__cabecera">
             <div>
               <h2 id={`${id}-titulo`}>Vinny</h2>
-              <p>Asistente de compras con IA</p>
+              <p>{tr.subtitulo}</p>
             </div>
             <button type="button" className="btn btn--link" onClick={nueva} disabled={pensando}>
-              Nueva conversación
+              {tr.nueva}
             </button>
           </header>
 
           <div className="asistente__mensajes" aria-live="polite" aria-busy={pensando}>
             {mensajes.map((m, i) => (
               <div key={i} className={`asistente__mensaje asistente__mensaje--${m.rol}`}>
-                <span className="sr-only">{m.rol === "cliente" ? "Tú:" : "Vinny:"}</span>
-                {m.rol === "asistente" ? <Formato texto={m.texto} /> : <p>{m.texto}</p>}
-                {m.productos && m.productos.length > 0 && <Tarjetas productos={m.productos} />}
+                <span className="sr-only">{m.rol === "cliente" ? tr.tu : tr.vinny}</span>
+                {m.rol === "asistente" ? <Formato texto={m.texto} locale={locale} /> : <p>{m.texto}</p>}
+                {m.productos && m.productos.length > 0 && <Tarjetas productos={m.productos} locale={locale} />}
               </div>
             ))}
             {mensajes.length === 1 && !pensando && (
               <div className="asistente__sugerencias">
-                {SUGERENCIAS.map((s) => (
+                {tr.sugerencias.map((s) => (
                   <button key={s} type="button" className="btn btn--chico" onClick={() => mandar(s)}>
                     {s}
                   </button>
@@ -236,7 +234,7 @@ export default function AsistenteChat() {
             )}
             {pensando && (
               <p className="asistente__pensando" role="status">
-                Vinny está buscando…
+                {tr.pensando}
               </p>
             )}
             <div ref={final} />
@@ -250,7 +248,7 @@ export default function AsistenteChat() {
 
           <form className="asistente__form" onSubmit={enviar}>
             <label htmlFor={`${id}-texto`} className="sr-only">
-              Escribe tu pregunta
+              {tr.labelInput}
             </label>
             <textarea
               id={`${id}-texto`}
@@ -258,7 +256,7 @@ export default function AsistenteChat() {
               rows={1}
               maxLength={1000}
               value={texto}
-              placeholder="Escribe tu pregunta…"
+              placeholder={tr.placeholder}
               onChange={(e) => setTexto(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -268,10 +266,10 @@ export default function AsistenteChat() {
               }}
             />
             <button type="submit" className="btn btn--primario" disabled={pensando || !texto.trim()}>
-              Enviar
+              {tr.enviar}
             </button>
           </form>
-          <p className="asistente__aviso">Las respuestas las genera una IA y pueden tener errores.</p>
+          <p className="asistente__aviso">{tr.aviso}</p>
         </section>
       )}
     </>

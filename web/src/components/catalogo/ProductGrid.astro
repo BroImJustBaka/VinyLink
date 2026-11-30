@@ -1,8 +1,7 @@
 ---
-// Dueño: Persona A. Rejilla de productos con la numeración Side A / Side B
-// que antes vivía en front/src/views/CategoryView.jsx: la primera mitad de la
-// lista es el lado A y la segunda el lado B (detalle visual, no viene del backend).
+// Dueño: Persona A. Rejilla de productos con la numeración Side A / Side B.
 import ProductCard from "./ProductCard.astro";
+import { obtenerLocale, type Locale } from "../../i18n/index.ts";
 
 interface Props {
   productos: {
@@ -13,13 +12,19 @@ interface Props {
     stock: number;
     imagen: string;
   }[];
+  locale?: Locale;
 }
 
-const { productos } = Astro.props;
+const { productos, locale: localeProp } = Astro.props;
+const locale = localeProp ?? obtenerLocale(Astro.currentLocale);
 const mitad = Math.ceil(productos.length / 2);
 const numero = (i: number) => `${i < mitad ? "A" : "B"}${(i % mitad) + 1}`;
 ---
 
 <div class="grid">
-  {productos.map((prod, i) => <ProductCard producto={prod} numero={numero(i)} prioridad={i < 4} />)}
+  {
+    productos.map((prod, i) => (
+      <ProductCard producto={prod} numero={numero(i)} prioridad={i < 4} locale={locale} />
+    ))
+  }
 </div>

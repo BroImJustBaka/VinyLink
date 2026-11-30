@@ -1,0 +1,49 @@
+---
+// Dueño: Persona C. Igual que /login pero con la mutation `registrar`.
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "../../layouts/Layout.astro";
+import AuthForm from "../../components/auth/AuthForm.astro";
+import { graphqlServer } from "../../lib/graphql";
+import { MUTATION_REGISTRAR } from "../../lib/queries/auth.ts";
+import { guardarSesion, destinoSeguro } from "../../components/auth/session";
+import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale);
+
+const next = destinoSeguro(Astro.url.searchParams.get("next"), "");
+const destino = next || getRelativeLocaleUrl(locale, "perfil");
+
+if (Astro.locals.user) return Astro.redirect(destino);
+
+let error: string | null = null;
+let nombre = "";
+let email = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  nombre = String(form.get("nombre") ?? "").trim();
+  email = String(form.get("email") ?? "").trim();
+  const password = String(form.get("password") ?? "");
+
+  try {
+    const { registrar } = await graphqlServer(Astro.cookies, MUTATION_REGISTRAR, {
+      nombre,
+      email,
+      password,
+    });
+    guardarSesion(Astro.cookies, registrar.token);
+    return Astro.redirect(destino, 303);
+  } catch (err) {
+    error = err instanceof Error ? err.message : tr.auth.errorRegistro;
+  }
+}
+---
+
+<Layout title={tr.auth.crearCuenta} locale={locale}>
+  <AuthForm modo="registro" error={error} next={next} nombre={nombre} email={email} locale={locale} />
+</Layout>

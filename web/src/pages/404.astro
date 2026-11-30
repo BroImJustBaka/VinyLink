@@ -1,19 +1,21 @@
 ---
-// Dueño: Persona A. También se muestra cuando /categoria/[id] no existe
-// (la página hace Astro.rewrite("/404")).
+// Dueño: Persona A. Página 404 en español.
+import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../layouts/Layout.astro";
 import Sidebar from "../components/catalogo/Sidebar.astro";
+import { localeDeRuta, t } from "../i18n/index.ts";
+
+const locale = localeDeRuta(Astro.url.pathname);
+const tr = t(locale).error404;
 ---
 
-<Layout title="No encontrado">
-  <Fragment slot="sidebar"><Sidebar /></Fragment>
+<Layout title={tr.titulo} locale={locale} conAlternos={false}>
+  <Fragment slot="sidebar"><Sidebar locale={locale} /></Fragment>
 
   <section class="no-encontrado">
     <p class="no-encontrado__codigo">404</p>
-    <h2>Página no encontrada</h2>
-    <p class="muted">
-      Este disco no está en nuestra colección. Revisa la dirección o vuelve a la tienda.
-    </p>
-    <a class="btn btn--primario" href="/">Volver al inicio</a>
+    <h2>{tr.subtitulo}</h2>
+    <p class="muted">{tr.texto}</p>
+    <a class="btn btn--primario" href={getRelativeLocaleUrl(locale, "")}>{tr.volver}</a>
   </section>
 </Layout>

@@ -2,9 +2,9 @@
 // Dueño: Persona A. Migrado de front/src/components/ProductCard.jsx.
 // La tarjeta se renderiza en el servidor. Al hacer click, la isla
 // ProductModal (que escucha los clicks en [data-producto]) abre el detalle.
-// `numero` es opcional: numeración estilo vinilo (A1, A2... B1, B2...).
-// `prioridad`: las primeras tarjetas (visibles al cargar) no usan lazy loading.
 import { imagen, srcsetDe } from "../../lib/imagen.ts";
+import { obtenerLocale, t, type Locale } from "../../i18n/index.ts";
+import { traducirProducto } from "../../i18n/catalogo.ts";
 
 interface Props {
   producto: {
@@ -17,9 +17,14 @@ interface Props {
   };
   numero?: string;
   prioridad?: boolean;
+  locale?: Locale;
 }
 
-const { producto, numero, prioridad = false } = Astro.props;
+const { producto: raw, numero, prioridad = false, locale: localeProp } = Astro.props;
+const locale = localeProp ?? obtenerLocale(Astro.currentLocale);
+const tr = t(locale);
+const producto = traducirProducto(raw, locale);
+
 const datos = JSON.stringify({
   id: producto.id,
   nombre: producto.nombre,
@@ -35,7 +40,7 @@ const datos = JSON.stringify({
   class="card"
   data-producto={datos}
   aria-haspopup="dialog"
-  aria-label={`Ver detalle de ${producto.nombre}`}
+  aria-label={tr.producto.verDetalle(producto.nombre)}
 >
   {numero && <span class="card__numero">{numero}</span>}
   <img
@@ -50,5 +55,7 @@ const datos = JSON.stringify({
   />
   <h3>{producto.nombre}</h3>
   <p class="precio">${producto.precio.toFixed(2)}</p>
-  <p class="muted">{producto.stock > 0 ? `${producto.stock} disponibles` : "Sin stock"}</p>
+  <p class="muted">
+    {producto.stock > 0 ? tr.producto.disponibles(producto.stock) : tr.producto.sinStock}
+  </p>
 </button>

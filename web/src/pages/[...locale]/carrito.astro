@@ -1,0 +1,17 @@
+---
+// Dueño: Persona B. Carrito editable (es en /carrito, en en /en/carrito).
+import Layout from "../../layouts/Layout.astro";
+import CartView from "../../components/carrito/CartView.tsx";
+import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale);
+---
+
+<Layout title={tr.carrito.titulo} locale={locale}>
+  <CartView client:only="react" locale={locale} />
+</Layout>

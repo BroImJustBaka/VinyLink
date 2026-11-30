@@ -1,0 +1,45 @@
+---
+// Dueño: Persona C. Formulario con POST (sin JS): al tener éxito guarda la
+// cookie `sid` y redirige a ?next= (o /perfil / /en/perfil).
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "../../layouts/Layout.astro";
+import AuthForm from "../../components/auth/AuthForm.astro";
+import { graphqlServer } from "../../lib/graphql";
+import { MUTATION_LOGIN } from "../../lib/queries/auth.ts";
+import { guardarSesion, destinoSeguro } from "../../components/auth/session";
+import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale);
+
+const next = destinoSeguro(Astro.url.searchParams.get("next"), "");
+const destino = next || getRelativeLocaleUrl(locale, "perfil");
+
+// Ya tiene sesión: no tiene sentido mostrar el login.
+if (Astro.locals.user) return Astro.redirect(destino);
+
+let error: string | null = null;
+let email = "";
+
+if (Astro.request.method === "POST") {
+  const form = await Astro.request.formData();
+  email = String(form.get("email") ?? "").trim();
+  const password = String(form.get("password") ?? "");
+
+  try {
+    const { login } = await graphqlServer(Astro.cookies, MUTATION_LOGIN, { email, password });
+    guardarSesion(Astro.cookies, login.token);
+    return Astro.redirect(destino, 303);
+  } catch (err) {
+    error = err instanceof Error ? err.message : tr.auth.errorLogin;
+  }
+}
+---
+
+<Layout title={tr.auth.iniciarSesion} locale={locale}>
+  <AuthForm modo="login" error={error} next={next} email={email} locale={locale} />
+</Layout>

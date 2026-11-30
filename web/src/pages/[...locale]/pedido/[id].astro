@@ -1,0 +1,185 @@
+---
+// Dueño: Persona B. Página de un pedido.
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "../../../layouts/Layout.astro";
+import PanelPago from "../../../components/pagos/PanelPago.astro";
+import SeguimientoPago from "../../../components/pagos/SeguimientoPago.tsx";
+import PedidoEnVivo from "../../../components/pagos/PedidoEnVivo.tsx";
+import { graphqlServer } from "../../../lib/graphql";
+import { ERROR_SIN_SESION, QUERY_PEDIDO } from "../../../lib/queries/pedidos.ts";
+import { MUTATION_SINCRONIZAR_PAGO } from "../../../lib/queries/pagos.ts";
+import { imagen } from "../../../lib/imagen.ts";
+import { dinero, fechaHora, telefono, nombreEstadoPedido, nombreMetodoPago } from "../../../lib/formato.ts";
+import { obtenerLocale, t, validarParamLocale } from "../../../i18n/index.ts";
+import { traducirTextoCatalogo } from "../../../i18n/catalogo.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale).pedido;
+
+const { id } = Astro.params;
+const regresoPaypal = Astro.url.searchParams.get("paypal");
+
+if (regresoPaypal === "aprobado") {
+  try {
+    await graphqlServer(Astro.cookies, MUTATION_SINCRONIZAR_PAGO, { pedidoId: id });
+  } catch {
+    // Si falla, la página lo sigue intentando con SeguimientoPago.
+  }
+  return Astro.redirect(getRelativeLocaleUrl(locale, `pedido/${id}`));
+}
+
+let pedido = null;
+let error: string | null = null;
+try {
+  ({ pedido } = await graphqlServer(Astro.cookies, QUERY_PEDIDO, { id }));
+} catch (err) {
+  const mensaje = err instanceof Error ? err.message : String(err);
+  if (mensaje.includes(ERROR_SIN_SESION)) {
+    return Astro.redirect(`${getRelativeLocaleUrl(locale, "login")}?next=${encodeURIComponent(Astro.url.pathname)}`);
+  }
+  error = mensaje;
+}
+
+if (!error && !pedido) return Astro.rewrite(locale === "en" ? "/en/404" : "/404");
+
+const pendiente = pedido?.estado === "pendiente";
+const puedeCancelar = pendiente && !(pedido.pago?.oxxo && pedido.pago.estado === "requiere_accion");
+---
+
+<Layout title={tr.titulo(String(id))} locale={locale}>
+  {
+    error ? (
+      <div class="error-box">
+        <p>{tr.error(error)}</p>
+      </div>
+    ) : (
+      <section class="pedido-view">
+        <a class="btn btn--link" href={getRelativeLocaleUrl(locale, "perfil")}>{tr.misPedidos}</a>
+
+        <div class="pedido-view__cabecera">
+          <h2>{tr.titulo(pedido.id)}</h2>
+          <span class={`estado estado--${pedido.estado}`}>
+            {nombreEstadoPedido(pedido.estado, locale)}
+          </span>
+        </div>
+        <p class="muted">
+          {tr.realizadoEl(fechaHora(pedido.fecha, locale))}
+          {pedido.metodoPago && ` · ${nombreMetodoPago(pedido.metodoPago, locale)}`}
+        </p>
+
+        <PedidoEnVivo
+          client:only="react"
+          pedidoId={pedido.id}
+          estado={pedido.estado}
+          numeroGuia={pedido.numeroGuia}
+          montoReembolsado={pedido.montoReembolsado}
+          eventos={pedido.historial.length}
+          recargarSolo
+          locale={locale}
+        />
+
+        <PanelPago pedido={pedido} paypalCancelado={regresoPaypal === "cancelado"} />
+        <SeguimientoPago
+          client:load
+          pedidoId={pedido.id}
+          estado={pedido.estado}
+          puedeCancelar={puedeCancelar}
+          locale={locale}
+        />
+
+        <ul class="cart-list">
+          {pedido.detalles.map((d: any) => {
+            const nombre = traducirTextoCatalogo(d.producto.nombre, locale);
+            return (
+              <li class="cart-item">
+                <img src={imagen(d.producto.imagen, 128)} alt={nombre} width="64" height="64" loading="lazy" />
+                <div class="cart-item__info">
+                  <strong>{nombre}</strong>
+                  <span class="muted">{dinero(d.precioUnitario, locale)} {tr.porUnidad}</span>
+                </div>
+                <span>× {d.cantidad}</span>
+                <span class="precio">{dinero(d.subtotal, locale)}</span>
+              </li>
+            );
+          })}
+        </ul>
+
+        <ul class="checkout__desglose pedido-view__desglose">
+          <li>
+            <span>{tr.subtotal}</span>
+            <span>{dinero(pedido.subtotal, locale)}</span>
+          </li>
+          {pedido.descuento > 0 && (
+            <li class="checkout__ahorro">
+              <span>{tr.cupon} {pedido.cupon}</span>
+              <span>−{dinero(pedido.descuento, locale)}</span>
+            </li>
+          )}
+          <li>
+            <span>{tr.envio}</span>
+            <span>{pedido.costoEnvio > 0 ? dinero(pedido.costoEnvio, locale) : tr.gratis}</span>
+          </li>
+          {pedido.montoReembolsado > 0 && (
+            <li>
+              <span>{tr.reembolsado}</span>
+              <span>{dinero(pedido.montoReembolsado, locale)}</span>
+            </li>
+          )}
+        </ul>
+        <p class="cart-total">
+          <strong>{tr.total}: {dinero(pedido.total, locale)}</strong>
+          <span class="muted"> · {tr.incluyeIva(dinero(pedido.iva, locale))}</span>
+        </p>
+
+        {(pedido.envio || pedido.historial.length > 0) && (
+          <div class="pedido-view__extra">
+            {pedido.envio && (
+              <div>
+                <h3>{tr.envioTitulo}</h3>
+                <address class="direccion">
+                  <strong>{pedido.envio.nombre}</strong> · {telefono(pedido.envio.telefono)}
+                  <br />
+                  {pedido.envio.calle}, {pedido.envio.colonia}
+                  <br />
+                  {pedido.envio.ciudad}, {pedido.envio.estado}, C.P. {pedido.envio.cp}
+                </address>
+                {pedido.numeroGuia && (
+                  <p>
+                    <strong>{pedido.paqueteria}</strong> · {tr.guia} <span class="pago-datos__numero">{pedido.numeroGuia}</span>
+                  </p>
+                )}
+              </div>
+            )}
+            <div>
+              <h3>{tr.seguimiento}</h3>
+              <ol class="linea-tiempo">
+                {pedido.historial.map((h: any) => (
+                  <li class="linea-tiempo__item">
+                    <span class="muted linea-tiempo__fecha">{fechaHora(h.fecha, locale)}</span>
+                    <p>
+                      <strong>{h.estadoAnterior ? nombreEstadoPedido(h.estadoNuevo, locale) : tr.pedidoRecibido}</strong>
+                      {h.estadoAnterior && h.texto && <span class="muted"> · {h.texto}</span>}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        )}
+
+        <div class="cart-acciones">
+          <a class="btn btn--primario" href={getRelativeLocaleUrl(locale, "")}>
+            {tr.seguirComprando}
+          </a>
+          <a class="btn" href={getRelativeLocaleUrl(locale, "perfil")}>
+            {tr.verPedidos}
+          </a>
+        </div>
+      </section>
+    )
+  }
+</Layout>

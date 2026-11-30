@@ -1,14 +1,20 @@
 ---
 // Dueño: Persona A. Migrado de front/src/components/Sidebar.jsx.
 // Se usa dentro de <Fragment slot="sidebar"> en las páginas del catálogo.
-// La categoría activa sale de la URL (/categoria/[id]), ya no de un estado.
-// Si la página ya pidió las categorías las pasa por props; si no, las pide aquí.
+// La categoría activa sale de la URL (/categoria/[id] o /en/categoria/[id]).
+import { getRelativeLocaleUrl } from "astro:i18n";
 import { graphqlServer } from "../../lib/graphql";
 import { QUERY_CATEGORIAS } from "../../lib/queries/catalogo.ts";
+import { obtenerLocale, quitarPrefijoIdioma, t, type Locale } from "../../i18n/index.ts";
+import { traducirCategoria } from "../../i18n/catalogo.ts";
 
 interface Props {
   categorias?: { id: string; nombre: string }[];
+  locale?: Locale;
 }
+
+const locale = Astro.props.locale ?? obtenerLocale(Astro.currentLocale);
+const tr = t(locale);
 
 let categorias: { id: string; nombre: string }[] = Astro.props.categorias ?? [];
 if (!Astro.props.categorias) {
@@ -19,24 +25,27 @@ if (!Astro.props.categorias) {
   }
 }
 
-const activaId = Astro.url.pathname.match(/^\/categoria\/([^/]+)/)?.[1];
+const activaId = quitarPrefijoIdioma(Astro.url.pathname).match(/^\/categoria\/([^/]+)/)?.[1];
 ---
 
 <aside class="sidebar">
-  <h3>Categorías</h3>
+  <h3>{tr.nav.categorias}</h3>
   <ul>
     {
-      categorias.map((cat) => (
-        <li>
-          <a
-            href={`/categoria/${cat.id}`}
-            class:list={["sidebar__item", { "sidebar__item--activo": cat.id === activaId }]}
-            aria-current={cat.id === activaId ? "page" : undefined}
-          >
-            {cat.nombre}
-          </a>
-        </li>
-      ))
+      categorias.map((c) => {
+        const cat = traducirCategoria(c, locale);
+        return (
+          <li>
+            <a
+              href={getRelativeLocaleUrl(locale, `categoria/${cat.id}`)}
+              class:list={["sidebar__item", { "sidebar__item--activo": cat.id === activaId }]}
+              aria-current={cat.id === activaId ? "page" : undefined}
+            >
+              {cat.nombre}
+            </a>
+          </li>
+        );
+      })
     }
   </ul>
 </aside>

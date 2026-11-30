@@ -1,26 +1,24 @@
 // Isla de /pedido/[id] (client:load).
-//
-// Mientras el pedido espera su pago, cada pocos segundos le pide al backend
-// que revise con Stripe o PayPal (sincronizarPago). Si el estado cambió (se pagó la
-// ficha OXXO, llegó la transferencia, venció...) recarga la página para
-// mostrar el estado nuevo. También tiene el botón "Cancelar pedido".
 import { useEffect, useState } from "react";
 import { graphqlClient } from "../../lib/graphql.ts";
 import { MUTATION_CANCELAR_PEDIDO, MUTATION_SINCRONIZAR_PAGO } from "../../lib/queries/pagos.ts";
 import { mensajeDe } from "../../lib/tipos.ts";
+import { t, type Locale } from "../../i18n/index.ts";
 
 interface Props {
   pedidoId: string;
   estado: string;
   puedeCancelar?: boolean;
+  locale?: Locale;
 }
 
-const RAPIDO = 15; // primeras 15 revisiones cada 4 s (1 minuto)
-const MAXIMO = 15 + 56; // luego cada 15 s hasta completar ~15 minutos
+const RAPIDO = 15;
+const MAXIMO = 15 + 56;
 
-export default function SeguimientoPago({ pedidoId, estado, puedeCancelar = false }: Props) {
+export default function SeguimientoPago({ pedidoId, estado, puedeCancelar = false, locale = "es" }: Props) {
   const [trabajando, setTrabajando] = useState<"cancelar" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const tr = t(locale).pedido;
 
   useEffect(() => {
     if (estado !== "pendiente") return;
@@ -45,7 +43,6 @@ export default function SeguimientoPago({ pedidoId, estado, puedeCancelar = fals
     }
 
     temporizador = setTimeout(revisar, 3000);
-    // Al salir de la página se detiene el sondeo.
     return () => {
       activo = false;
       clearTimeout(temporizador);
@@ -70,23 +67,23 @@ export default function SeguimientoPago({ pedidoId, estado, puedeCancelar = fals
     <div className="seguimiento">
       <p className="seguimiento__estado" role="status">
         <span className="seguimiento__punto" aria-hidden="true"></span>
-        Esperando la confirmación del pago. Esta página se actualiza sola.
+        {tr.esperandoConfirmacion}
       </p>
 
       {puedeCancelar && (
         <div className="seguimiento__acciones">
           <button
-              className="btn btn--link"
-              type="button"
-              disabled={trabajando !== null}
-              onClick={() => {
-                if (confirm("¿Cancelar este pedido? Ya no se podrá pagar.")) {
-                  ejecutar("cancelar", MUTATION_CANCELAR_PEDIDO, { id: pedidoId });
-                }
-              }}
-            >
-              {trabajando === "cancelar" ? "Cancelando..." : "Cancelar pedido"}
-            </button>
+            className="btn btn--link"
+            type="button"
+            disabled={trabajando !== null}
+            onClick={() => {
+              if (confirm(tr.confirmarCancelar)) {
+                ejecutar("cancelar", MUTATION_CANCELAR_PEDIDO, { id: pedidoId });
+              }
+            }}
+          >
+            {trabajando === "cancelar" ? tr.cancelando : tr.cancelarPedido}
+          </button>
         </div>
       )}
 

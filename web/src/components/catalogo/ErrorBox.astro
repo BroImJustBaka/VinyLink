@@ -1,14 +1,19 @@
 ---
 // Dueño: Persona A. Aviso cuando el backend no responde. "Reintentar" ya no
 // vuelve a disparar un fetch en el navegador: recarga la página.
+import { obtenerLocale, t, type Locale } from "../../i18n/index.ts";
+
 interface Props {
   mensaje: string;
+  locale?: Locale;
 }
 
-const { mensaje } = Astro.props;
+const { mensaje, locale: localeProp } = Astro.props;
+const locale = localeProp ?? obtenerLocale(Astro.currentLocale);
+const tr = t(locale);
 ---
 
 <div class="error-box" role="alert">
   <p>{mensaje}</p>
-  <a class="btn" href={Astro.url.pathname + Astro.url.search}>Reintentar</a>
+  <a class="btn" href={Astro.url.pathname + Astro.url.search}>{tr.errorBox.reintentar}</a>
 </div>

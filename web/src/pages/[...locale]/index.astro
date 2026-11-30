@@ -1,0 +1,62 @@
+---
+// Dueño: Persona A. Home del catálogo (es en /, en en /en).
+import Layout from "../../layouts/Layout.astro";
+import Hero from "../../components/catalogo/Hero.astro";
+import CategoryCard from "../../components/catalogo/CategoryCard.astro";
+import Sidebar from "../../components/catalogo/Sidebar.astro";
+import ErrorBox from "../../components/catalogo/ErrorBox.astro";
+import ContextSection from "../../components/catalogo/ContextSection.tsx";
+import { graphqlServer } from "../../lib/graphql";
+import { QUERY_CATEGORIAS } from "../../lib/queries/catalogo.ts";
+import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale);
+
+type Categoria = { id: string; nombre: string; descripcion: string; imagen: string };
+
+let categorias: Categoria[] = [];
+let error: string | null = null;
+try {
+  ({ categorias } = await graphqlServer(Astro.cookies, QUERY_CATEGORIAS));
+} catch (err) {
+  error = (err as Error).message;
+  Astro.response.status = 502;
+}
+
+// La foto de la primera categoría sirve de fondo para el Hero.
+const imagenHero = categorias[0]?.imagen;
+---
+
+<Layout locale={locale}>
+  <Fragment slot="sidebar"><Sidebar categorias={categorias} locale={locale} /></Fragment>
+
+  <Hero imagen={imagenHero} locale={locale} />
+
+  <section>
+    <h2>{tr.home.categorias}</h2>
+
+    {error && <ErrorBox mensaje={tr.home.errorCatalogo(error)} locale={locale} />}
+
+    {
+      !error && (
+        <div class="grid grid--categorias">
+          {categorias.map((cat) => (
+            <CategoryCard categoria={cat} locale={locale} />
+          ))}
+        </div>
+      )
+    }
+  </section>
+
+  <ContextSection client:only="react" locale={locale}>
+    <div slot="fallback" class="context-card" aria-hidden="true">
+      <div class="skeleton skeleton--line" style="width: 40%"></div>
+      <div class="skeleton skeleton--line" style="width: 25%"></div>
+    </div>
+  </ContextSection>
+</Layout>

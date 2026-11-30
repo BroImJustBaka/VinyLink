@@ -6,8 +6,9 @@ import { defineMiddleware } from "astro:middleware";
 import { SESSION_COOKIE, graphqlServer } from "./lib/graphql";
 import { QUERY_ME } from "./lib/queries/auth.ts";
 import { esPersonal, puede, seccionDe, seccionesDe } from "./lib/permisos.ts";
+import { localeDeRuta, quitarPrefijoIdioma, rutaEnIdioma } from "./i18n/index.ts";
 
-// Rutas que exigen sesión (incluye subrutas: /checkout/algo).
+// Rutas que exigen sesión (incluye subrutas: /checkout/algo y /en/checkout/algo).
 const PROTEGIDAS = ["/perfil", "/checkout", "/pedido", "/admin"];
 // Rutas del panel: solo el personal (cualquier rol con permisos).
 const SOLO_ADMIN = ["/admin"];
@@ -35,8 +36,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   const { pathname, search } = context.url;
-  if (coincide(pathname, PROTEGIDAS) && !context.locals.user) {
-    return context.redirect(`/login?next=${encodeURIComponent(pathname + search)}`);
+  const locale = localeDeRuta(pathname);
+  const sinLocale = quitarPrefijoIdioma(pathname);
+
+  if (coincide(sinLocale, PROTEGIDAS) && !context.locals.user) {
+    // /admin no tiene versión en inglés: siempre va a /login.
+    const destinoLogin = coincide(pathname, SOLO_ADMIN) ? "/login" : rutaEnIdioma(locale, "login");
+    return context.redirect(`${destinoLogin}?next=${encodeURIComponent(pathname + search)}`);
   }
   // Un cliente que abre /admin ve un 404: no se revela que el panel existe.
   // (El backend igual rechaza cada operación con requirePermiso.)

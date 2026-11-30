@@ -1,16 +1,20 @@
 ---
 // Dueño: Persona A. Migrado de front/src/components/CategoryCard.jsx.
-// Antes era un <button> que avisaba al padre; ahora cada categoría tiene URL.
+import { getRelativeLocaleUrl } from "astro:i18n";
 import { imagen, srcsetDe } from "../../lib/imagen.ts";
+import { obtenerLocale, type Locale } from "../../i18n/index.ts";
+import { traducirCategoria } from "../../i18n/catalogo.ts";
 
 interface Props {
   categoria: { id: string; nombre: string; imagen: string };
+  locale?: Locale;
 }
 
-const { categoria } = Astro.props;
+const locale = Astro.props.locale ?? obtenerLocale(Astro.currentLocale);
+const categoria = traducirCategoria(Astro.props.categoria, locale);
 ---
 
-<a class="category-card" href={`/categoria/${categoria.id}`}>
+<a class="category-card" href={getRelativeLocaleUrl(locale, `categoria/${categoria.id}`)}>
   <img
     src={imagen(categoria.imagen, 300)}
     srcset={srcsetDe(categoria.imagen, [200, 300, 400])}

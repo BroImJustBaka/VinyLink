@@ -1,22 +1,4 @@
 // Dueño: Persona B. Checkout con los cinco métodos de Stripe y PayPal.
-//
-// - Crédito / débito: el formulario de tarjeta es el Payment Element de
-//   Stripe (un iframe: los números de la tarjeta nunca pasan por nuestro
-//   servidor). Stripe.js lo convierte en un ConfirmationToken y el backend
-//   cobra con él.
-// - OXXO, SPEI y link de pago: el backend genera la ficha, la CLABE o el link
-//   y aquí solo se redirige a /pedido/[id], donde se muestran.
-// - PayPal: el backend crea la orden y regresa la URL de aprobación; el
-//   cliente paga en PayPal y vuelve a /pedido/[id]?paypal=aprobado, donde el
-//   servidor captura el cobro.
-//
-// El total que se cobra lo calcula el backend con los precios de la base de
-// datos. Aquí se muestra el que regresa `cotizarPedido` (subtotal, cupón,
-// envío e IVA), que usa exactamente el mismo cálculo que crearPedido.
-//
-// Antes de pagar se pide la dirección de envío (se puede elegir una de la
-// libreta del cliente; el código postal llena estado, ciudad y colonias con
-// COPOMEX) y, opcionalmente, un cupón.
 import { useEffect, useState, type ChangeEvent, type Dispatch, type SubmitEvent, type SetStateAction } from "react";
 import {
   loadStripe,
@@ -48,46 +30,21 @@ import {
   type ResultadoPago,
   type UsuarioSesion,
 } from "../../lib/tipos.ts";
+import { rutaEnIdioma, t, type Locale } from "../../i18n/index.ts";
+import { traducirTextoCatalogo } from "../../i18n/catalogo.ts";
 
-interface Metodo {
+interface MetodoMeta {
   id: MetodoPago;
-  titulo: string;
-  detalle: string;
   proveedor: "stripe" | "paypal";
 }
 
-const METODOS: Metodo[] = [
-  {
-    id: "credito",
-    titulo: "Tarjeta de crédito",
-    detalle: "Visa, Mastercard o American Express. Puedes pagar a meses sin intereses.",
-    proveedor: "stripe",
-  },
-  { id: "debito", titulo: "Tarjeta de débito", detalle: "El cargo se hace al momento.", proveedor: "stripe" },
-  {
-    id: "paypal",
-    titulo: "PayPal",
-    detalle: "Paga con tu saldo, tarjeta o cuenta bancaria ligada a PayPal.",
-    proveedor: "paypal",
-  },
-  {
-    id: "oxxo",
-    titulo: "Efectivo en OXXO",
-    detalle: "Te damos una ficha para pagar en cualquier OXXO. Vence en 3 días.",
-    proveedor: "stripe",
-  },
-  {
-    id: "spei",
-    titulo: "Transferencia SPEI",
-    detalle: "Te damos una CLABE para transferir desde la app de tu banco.",
-    proveedor: "stripe",
-  },
-  {
-    id: "link",
-    titulo: "Link de pago",
-    detalle: "Un link para pagar después o para que otra persona pague por ti.",
-    proveedor: "stripe",
-  },
+const METODOS_META: MetodoMeta[] = [
+  { id: "credito", proveedor: "stripe" },
+  { id: "debito", proveedor: "stripe" },
+  { id: "paypal", proveedor: "paypal" },
+  { id: "oxxo", proveedor: "stripe" },
+  { id: "spei", proveedor: "stripe" },
+  { id: "link", proveedor: "stripe" },
 ];
 
 // Colores y tipografía de la tienda para el formulario de Stripe.
@@ -138,14 +95,15 @@ const desdeGuardada = (d: DireccionGuardada): Direccion => ({
 });
 
 // Lo mismo que revisa el backend (validarDireccion), para avisar antes de pagar.
-function errorDeDireccion(d: Direccion): string | null {
-  if (d.nombre.trim().length < 3) return "Escribe el nombre de quien recibe el pedido.";
-  if (!/^\d{10}$/.test(d.telefono.replace(/\D/g, ""))) return "El teléfono debe tener 10 dígitos.";
-  if (d.calle.trim().length < 3) return "Escribe la calle y el número.";
-  if (d.colonia.trim().length < 2) return "Escribe la colonia.";
-  if (d.ciudad.trim().length < 2) return "Escribe la ciudad o municipio.";
-  if (d.estado.trim().length < 2) return "Escribe el estado.";
-  if (!/^\d{5}$/.test(d.cp.trim())) return "El código postal debe tener 5 dígitos.";
+function errorDeDireccion(d: Direccion, locale: Locale): string | null {
+  const ch = t(locale).checkout;
+  if (d.nombre.trim().length < 3) return ch.errNombre;
+  if (!/^\d{10}$/.test(d.telefono.replace(/\D/g, ""))) return ch.errTelefono;
+  if (d.calle.trim().length < 3) return ch.errCalle;
+  if (d.colonia.trim().length < 2) return ch.errColonia;
+  if (d.ciudad.trim().length < 2) return ch.errCiudad;
+  if (d.estado.trim().length < 2) return ch.errEstado;
+  if (!/^\d{5}$/.test(d.cp.trim())) return ch.errCp;
   return null;
 }
 
@@ -154,6 +112,7 @@ interface Props {
   pagos?: ConfigPagos | null;
   errorConfig?: string | null;
   direcciones?: DireccionGuardada[];
+  locale?: Locale;
 }
 
 // Lo que reciben los formularios de cada método.
@@ -162,14 +121,26 @@ interface PropsForm {
   irAlPedido: (pedidoId: string) => void;
   total: number;
   user: UsuarioSesion | null;
+  locale: Locale;
 }
 
-export default function CheckoutForm({ user = null, pagos = null, errorConfig = null, direcciones = [] }: Props) {
+export default function CheckoutForm({
+  user = null,
+  pagos = null,
+  errorConfig = null,
+  direcciones = [],
+  locale = "es",
+}: Props) {
   const items = useCartStore((s) => s.items);
   const totalLocal = useCartStore((s) => s.total());
   const limpiarLocal = useCartStore((s) => s.limpiarLocal);
+  const tr = t(locale);
+  const ch = tr.checkout;
+
   // Métodos disponibles según lo que tenga configurado el backend.
-  const disponibles = METODOS.filter((m) => (m.proveedor === "stripe" ? pagos?.habilitado : pagos?.paypalHabilitado));
+  const disponibles = METODOS_META.filter((m) =>
+    m.proveedor === "stripe" ? pagos?.habilitado : pagos?.paypalHabilitado
+  );
   const [metodo, setMetodo] = useState<MetodoPago>(disponibles[0]?.id ?? "credito");
   // Dirección: la más reciente de la libreta (o vacía) y si se guarda la nueva.
   const [envio, setEnvio] = useState<Direccion>(() => {
@@ -202,9 +173,9 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
   if (items.length === 0) {
     return (
       <section>
-        <h2>Checkout</h2>
+        <h2>{ch.titulo}</h2>
         <p className="muted">
-          No hay nada que pagar: tu carrito está vacío. <a href="/">Seguir comprando</a>
+          {ch.vacio} <a href={rutaEnIdioma(locale, "")}>{ch.seguirComprando}</a>
         </p>
       </section>
     );
@@ -212,10 +183,10 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
 
   // Llama al backend: crea el pedido, aparta el stock y pide el cobro.
   async function crearPedido(pago: DatosPago): Promise<ResultadoPago> {
-    const problema = errorDeDireccion(envio);
+    const problema = errorDeDireccion(envio, locale);
     if (problema) {
       document.getElementById("checkout-envio")?.scrollIntoView({ behavior: "smooth" });
-      throw new Error(`Revisa la dirección de envío: ${problema}`);
+      throw new Error(ch.revisarDireccion(problema));
     }
     const data = {
       items: items.map((it) => ({ productoId: it.id, cantidad: it.cantidad })),
@@ -223,24 +194,24 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
       envio: { ...envio, referencias: envio.referencias || null },
       guardarDireccion,
     };
-    const { crearPedido } = await graphqlClient(MUTATION_CREAR_PEDIDO, { data, pago });
-    return crearPedido as ResultadoPago;
+    const { crearPedido: pedidoCreado } = await graphqlClient(MUTATION_CREAR_PEDIDO, { data, pago });
+    return pedidoCreado as ResultadoPago;
   }
 
   // El pedido ya existe: se vacía el carrito local y se va a su página.
   function irAlPedido(pedidoId: string) {
     limpiarLocal();
-    window.location.href = `/pedido/${pedidoId}`;
+    window.location.href = rutaEnIdioma(locale, `pedido/${pedidoId}`);
   }
 
-  const props: PropsForm = { crearPedido, irAlPedido, total, user };
+  const props: PropsForm = { crearPedido, irAlPedido, total, user, locale };
   const totalCentavos = Math.round(total * 100);
   const oxxoBloqueado = !!pagos && total > pagos.maximoOxxo;
 
   return (
     <section className="checkout">
-      <a href="/carrito">← Volver al carrito</a>
-      <h2>Checkout</h2>
+      <a href={rutaEnIdioma(locale, "carrito")}>{ch.volverCarrito}</a>
+      <h2>{ch.titulo}</h2>
 
       <div className="checkout__columnas">
         <div className="checkout__pago">
@@ -250,21 +221,19 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
             direcciones={direcciones}
             guardarDireccion={guardarDireccion}
             setGuardarDireccion={setGuardarDireccion}
+            locale={locale}
           />
           {!pagos || disponibles.length === 0 ? (
             <div className="error-box">
-              <p>
-                {errorConfig
-                  ? `No se pudo cargar la configuración de pagos: ${errorConfig}`
-                  : "Los pagos en línea no están configurados. Agrega las llaves de Stripe o PayPal en back/.env y reinicia el backend."}
-              </p>
+              <p>{errorConfig ? ch.errorConfig(errorConfig) : ch.sinConfig}</p>
             </div>
           ) : (
             <>
               <fieldset className="metodos">
-                <legend>¿Cómo quieres pagar?</legend>
+                <legend>{ch.comoPagar}</legend>
                 {disponibles.map((m) => {
                   const bloqueado = m.id === "oxxo" && oxxoBloqueado;
+                  const meta = ch.metodos[m.id];
                   return (
                     <label
                       key={m.id}
@@ -279,9 +248,9 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
                         onChange={() => setMetodo(m.id)}
                       />
                       <span className="metodo__texto">
-                        <strong>{m.titulo}</strong>
+                        <strong>{meta.titulo}</strong>
                         <span className="muted">
-                          {bloqueado ? `OXXO acepta hasta ${dinero(pagos.maximoOxxo)} por ficha.` : m.detalle}
+                          {bloqueado ? ch.oxxoLimite(dinero(pagos.maximoOxxo, locale)) : meta.detalle}
                         </span>
                       </span>
                     </label>
@@ -291,20 +260,16 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
 
               <div className="metodo-panel">
                 {(metodo === "credito" || metodo === "debito") && pagos.publishableKey && (
-                  // key={metodo}: al cambiar entre crédito y débito se vuelve a
-                  // montar el formulario (las opciones de Stripe no se pueden cambiar).
                   <Elements
-                    key={metodo}
+                    key={`${metodo}-${locale}`}
                     stripe={obtenerStripe(pagos.publishableKey)}
                     options={{
                       mode: "payment",
                       amount: totalCentavos,
                       currency: "mxn",
                       paymentMethodTypes: ["card"],
-                      // Selector de meses sin intereses dentro del formulario (solo crédito).
-                      // Stripe.js lo acepta, pero sus tipos aún no incluyen `installments`.
                       ...(metodo === "credito" ? MESES_SIN_INTERESES : {}),
-                      locale: "es-419",
+                      locale: locale === "en" ? "en" : "es-419",
                       appearance: APARIENCIA,
                       fonts: FUENTES,
                     }}
@@ -315,63 +280,55 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
                 {metodo === "paypal" && <FormPaypal {...props} />}
                 {metodo === "oxxo" && <FormOxxo {...props} />}
                 {metodo === "spei" && (
-                  <FormSinDatos
-                    metodo="spei"
-                    boton="Generar CLABE para transferir"
-                    texto="Al continuar te mostramos una CLABE y la referencia. Haz la transferencia desde la app de tu banco por el monto exacto; el pedido se confirma solo cuando llega (tienes 3 días)."
-                    {...props}
-                  />
+                  <FormSinDatos metodo="spei" boton={ch.speiBoton} texto={ch.speiTexto} {...props} />
                 )}
                 {metodo === "link" && (
-                  <FormSinDatos
-                    metodo="link"
-                    boton="Generar link de pago"
-                    texto="Te damos un link seguro de Stripe que puedes abrir ahora, guardar o mandar por WhatsApp. Se puede pagar con tarjeta u OXXO y es válido por 24 horas."
-                    {...props}
-                  />
+                  <FormSinDatos metodo="link" boton={ch.linkBoton} texto={ch.linkTexto} {...props} />
                 )}
               </div>
             </>
           )}
         </div>
 
-        <aside className="checkout__resumen" aria-label="Resumen del pedido">
-          <h3>Tu pedido</h3>
+        <aside className="checkout__resumen" aria-label={ch.resumenLabel}>
+          <h3>{ch.tuPedido}</h3>
           <ul>
             {items.map((it) => (
               <li key={it.id}>
                 <span>
-                  {it.cantidad} × {it.nombre}
+                  {it.cantidad} × {traducirTextoCatalogo(it.nombre, locale)}
                 </span>
-                <span>{dinero(it.precio * it.cantidad)}</span>
+                <span>{dinero(it.precio * it.cantidad, locale)}</span>
               </li>
             ))}
           </ul>
           {cotizacion && (
             <ul className="checkout__desglose">
               <li>
-                <span>Subtotal</span>
-                <span>{dinero(cotizacion.subtotal)}</span>
+                <span>{ch.subtotal}</span>
+                <span>{dinero(cotizacion.subtotal, locale)}</span>
               </li>
               {cotizacion.descuento > 0 && (
                 <li className="checkout__ahorro">
-                  <span>Cupón {cotizacion.cupon}</span>
-                  <span>−{dinero(cotizacion.descuento)}</span>
+                  <span>
+                    {ch.cupon} {cotizacion.cupon}
+                  </span>
+                  <span>−{dinero(cotizacion.descuento, locale)}</span>
                 </li>
               )}
               <li>
-                <span>Envío</span>
-                <span>{cotizacion.costoEnvio > 0 ? dinero(cotizacion.costoEnvio) : "Gratis"}</span>
+                <span>{ch.envio}</span>
+                <span>{cotizacion.costoEnvio > 0 ? dinero(cotizacion.costoEnvio, locale) : ch.gratis}</span>
               </li>
             </ul>
           )}
           <p className="checkout__total">
-            <span>Total</span>
-            <strong>{dinero(total)}</strong>
+            <span>{ch.total}</span>
+            <strong>{dinero(total, locale)}</strong>
           </p>
-          {cotizacion && <p className="muted">Incluye {dinero(cotizacion.iva)} de IVA.</p>}
+          {cotizacion && <p className="muted">{ch.incluyeIva(dinero(cotizacion.iva, locale))}</p>}
           {cotizacion && cotizacion.faltaParaEnvioGratis > 0 && (
-            <p className="muted">Te faltan {dinero(cotizacion.faltaParaEnvioGratis)} para el envío gratis.</p>
+            <p className="muted">{ch.faltaEnvioGratis(dinero(cotizacion.faltaParaEnvioGratis, locale))}</p>
           )}
 
           <form
@@ -385,18 +342,18 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
               type="text"
               value={textoCupon}
               onChange={(e) => setTextoCupon(e.target.value)}
-              placeholder="Cupón de descuento"
-              aria-label="Cupón de descuento"
+              placeholder={ch.cuponPlaceholder}
+              aria-label={ch.cuponPlaceholder}
               maxLength={30}
             />
             <button className="btn btn--chico" type="submit">
-              Aplicar
+              {ch.aplicar}
             </button>
           </form>
           {cupon && cotizacion?.errorCupon && <p className="cupon-error">{cotizacion.errorCupon}</p>}
           {cotizacion?.cupon && (
             <p className="cupon-ok">
-              ✓ {cotizacion.cuponDescripcion ?? `Cupón ${cotizacion.cupon} aplicado`}{" "}
+              ✓ {cotizacion.cuponDescripcion ?? ch.cuponAplicado(cotizacion.cupon)}{" "}
               <button
                 className="btn btn--link"
                 type="button"
@@ -405,15 +362,11 @@ export default function CheckoutForm({ user = null, pagos = null, errorConfig = 
                   setTextoCupon("");
                 }}
               >
-                Quitar
+                {ch.quitar}
               </button>
             </p>
           )}
-          {user && (
-            <p className="muted">
-              Comprando como {user.nombre} ({user.email})
-            </p>
-          )}
+          {user && <p className="muted">{ch.comprandoComo(user.nombre, user.email)}</p>}
         </aside>
       </div>
     </section>
@@ -426,6 +379,7 @@ interface PropsEnvio {
   direcciones: DireccionGuardada[];
   guardarDireccion: boolean;
   setGuardarDireccion: (v: boolean) => void;
+  locale: Locale;
 }
 
 interface ExtraCampo {
@@ -448,13 +402,11 @@ interface CodigoPostal {
 }
 
 // Dirección de envío: elegir una de la libreta o escribir una nueva.
-function DatosEnvio({ envio, setEnvio, direcciones, guardarDireccion, setGuardarDireccion }: PropsEnvio) {
+function DatosEnvio({ envio, setEnvio, direcciones, guardarDireccion, setGuardarDireccion, locale }: PropsEnvio) {
   const [colonias, setColonias] = useState<string[]>([]);
   const [buscandoCp, setBuscandoCp] = useState(false);
+  const ch = t(locale).checkout;
 
-  // Con los 5 dígitos del C.P., COPOMEX da el estado, el municipio y las
-  // colonias. Si no hay datos (C.P. inexistente o API sin configurar) el
-  // cliente escribe todo a mano, como antes.
   const cp = envio.cp.trim();
   useEffect(() => {
     if (!/^\d{5}$/.test(cp)) {
@@ -502,10 +454,10 @@ function DatosEnvio({ envio, setEnvio, direcciones, guardarDireccion, setGuardar
 
   return (
     <fieldset className="checkout-seccion" id="checkout-envio">
-      <legend>¿A dónde lo enviamos?</legend>
+      <legend>{ch.dondeEnviamos}</legend>
       {direcciones.length > 0 && (
         <label className="direcciones-guardadas">
-          Mis direcciones
+          {ch.misDirecciones}
           <select
             defaultValue={direcciones[0].id}
             onChange={(e) => {
@@ -519,55 +471,59 @@ function DatosEnvio({ envio, setEnvio, direcciones, guardarDireccion, setGuardar
                 {d.nombre} · {d.calle}, {d.colonia}, C.P. {d.cp}
               </option>
             ))}
-            <option value="">+ Otra dirección</option>
+            <option value="">{ch.otraDireccion}</option>
           </select>
         </label>
       )}
       <div className="campos-direccion">
-        {campo("nombre", "Nombre de quien recibe", { autoComplete: "name" })}
-        {campo("telefono", "Teléfono (10 dígitos)", {
+        {campo("nombre", ch.nombreRecibe, { autoComplete: "name" })}
+        {campo("telefono", ch.telefono, {
           type: "tel",
           autoComplete: "tel-national",
           inputMode: "tel",
           maxLength: 14,
         })}
-        {campo("calle", "Calle y número", { ancho: true, autoComplete: "address-line1" })}
-        {campo("cp", buscandoCp ? "Código postal (buscando…)" : "Código postal", {
+        {campo("calle", ch.calle, { ancho: true, autoComplete: "address-line1" })}
+        {campo("cp", buscandoCp ? ch.cpBuscando : ch.cp, {
           autoComplete: "postal-code",
           inputMode: "numeric",
           maxLength: 5,
         })}
-        {campo("colonia", "Colonia", { autoComplete: "address-line2", list: "colonias-cp" })}
+        {campo("colonia", ch.colonia, { autoComplete: "address-line2", list: "colonias-cp" })}
         <datalist id="colonias-cp">
           {colonias.map((c) => (
             <option key={c} value={c} />
           ))}
         </datalist>
-        {campo("ciudad", "Ciudad o municipio", { autoComplete: "address-level2" })}
-        {campo("estado", "Estado", { autoComplete: "address-level1" })}
-        {campo("referencias", "Referencias (opcional)", {
+        {campo("ciudad", ch.ciudad, { autoComplete: "address-level2" })}
+        {campo("estado", ch.estado, { autoComplete: "address-level1" })}
+        {campo("referencias", ch.referencias, {
           ancho: true,
           opcional: true,
-          placeholder: "Entre calles, color de la casa…",
+          placeholder: ch.referenciasPh,
         })}
       </div>
       <label className="guardar-direccion">
         <input type="checkbox" checked={guardarDireccion} onChange={(e) => setGuardarDireccion(e.target.checked)} />
-        Guardar esta dirección para mis próximas compras
+        {ch.guardarDireccion}
       </label>
     </fieldset>
   );
 }
 
 // Mensaje de error, con enlace a /login si el problema es la sesión.
-function ErrorPago({ error }: { error: string | null }) {
+function ErrorPago({ error, locale }: { error: string | null; locale: Locale }) {
   if (!error) return null;
+  const ch = t(locale).checkout;
   return (
     <div className="error-box" role="alert">
       <p>
         {error.includes(ERROR_SIN_SESION) ? (
           <>
-            Necesitas iniciar sesión para finalizar la compra. <a href="/login?next=/checkout">Iniciar sesión</a>
+            {ch.necesitasSesion}{" "}
+            <a href={`${rutaEnIdioma(locale, "login")}?next=${encodeURIComponent(rutaEnIdioma(locale, "checkout"))}`}>
+              {ch.iniciarSesion}
+            </a>
           </>
         ) : (
           error
@@ -583,12 +539,19 @@ interface PedidoSincronizado {
   pago: { estado: string; error: string | null } | null;
 }
 
-function FormTarjeta({ metodo, crearPedido, irAlPedido, total }: PropsForm & { metodo: "credito" | "debito" }) {
+function FormTarjeta({
+  metodo,
+  crearPedido,
+  irAlPedido,
+  total,
+  locale,
+}: PropsForm & { metodo: "credito" | "debito" }) {
   const stripe = useStripe();
   const elements = useElements();
   const [listo, setListo] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ch = t(locale).checkout;
 
   async function pagar(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -597,31 +560,25 @@ function FormTarjeta({ metodo, crearPedido, irAlPedido, total }: PropsForm & { m
     setError(null);
 
     try {
-      // 1) Stripe valida los campos (número, fecha, CVC) en el navegador.
       const { error: errorCampos } = await elements.submit();
       if (errorCampos) throw new Error(errorCampos.message);
 
-      // 2) Los datos de la tarjeta se convierten en un token que solo sirve una vez.
       const { error: errorToken, confirmationToken } = await stripe.createConfirmationToken({ elements });
       if (errorToken) throw new Error(errorToken.message);
 
-      // 3) El backend revisa crédito/débito, aparta el stock y cobra.
       const r = await crearPedido({ metodo, confirmationTokenId: confirmationToken.id });
 
-      // 4) Si el banco pide 3D Secure, Stripe muestra su ventana de verificación.
       if (r.requiereAccion && r.clientSecret) {
         const { error: error3ds } = await stripe.handleNextAction({ clientSecret: r.clientSecret });
-        // Pase lo que pase, el backend le pregunta a Stripe el resultado real.
         const { sincronizarPago: pedido }: { sincronizarPago: PedidoSincronizado } = await graphqlClient(
           MUTATION_SINCRONIZAR_PAGO,
           { pedidoId: r.pedido.id }
         );
         if (pedido.estado !== "pagado") {
-          // Si se quedó a medias, se cancela para liberar el stock de inmediato.
           if (pedido.estado === "pendiente") {
             await graphqlClient(MUTATION_CANCELAR_PEDIDO, { id: pedido.id }).catch(() => {});
           }
-          throw new Error(pedido.pago?.error ?? error3ds?.message ?? "No se completó la verificación de tu banco.");
+          throw new Error(pedido.pago?.error ?? error3ds?.message ?? ch.error3ds);
         }
       }
       irAlPedido(r.pedido.id);
@@ -635,42 +592,34 @@ function FormTarjeta({ metodo, crearPedido, irAlPedido, total }: PropsForm & { m
     <form onSubmit={pagar} className="checkout-form checkout-form--ancho">
       <PaymentElement
         onReady={() => setListo(true)}
-        // Si Stripe.js no puede mostrar el formulario (llave mal copiada, sin
-        // internet...) se explica en vez de dejar solo un botón desactivado.
-        onLoadError={({ error: e }) =>
-          setError(`No se pudo cargar el formulario de tarjeta de Stripe: ${e?.message ?? "error desconocido"}`)
-        }
-        // Sin Apple Pay, Google Pay ni Stripe Link: solo los datos de la tarjeta.
-        // Link abría su propia ventana pidiendo un código y confundía el pago.
+        onLoadError={({ error: e }) => setError(ch.errorStripe(e?.message ?? ""))}
         options={{
           layout: "tabs",
           wallets: { applePay: "never", googlePay: "never", link: "never" },
         }}
       />
 
-      <ErrorPago error={error} />
+      <ErrorPago error={error} locale={locale} />
 
       <button className="btn btn--primario btn--grande" type="submit" disabled={!stripe || !listo || enviando}>
-        {enviando ? "Procesando pago..." : `Pagar ${dinero(total)}`}
+        {enviando ? ch.procesandoPago : ch.pagar(dinero(total, locale))}
       </button>
     </form>
   );
 }
 
-// PayPal: se crea el pedido y la orden, y el cliente se va a PayPal a aprobar.
-// El carrito local se limpia, pero el de la base de datos se conserva hasta
-// que el pago se confirma: si el cliente no paga, se vuelve a bajar solo.
-function FormPaypal({ crearPedido, total }: PropsForm) {
+function FormPaypal({ crearPedido, total, locale }: PropsForm) {
   const limpiarLocal = useCartStore((s) => s.limpiarLocal);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ch = t(locale).checkout;
 
   async function continuar() {
     setEnviando(true);
     setError(null);
     try {
       const r = await crearPedido({ metodo: "paypal" });
-      if (!r.urlAprobacion) throw new Error("PayPal no regresó el enlace para pagar. Intenta de nuevo.");
+      if (!r.urlAprobacion) throw new Error(ch.paypalSinUrl);
       limpiarLocal();
       window.location.href = r.urlAprobacion;
     } catch (err) {
@@ -681,23 +630,21 @@ function FormPaypal({ crearPedido, total }: PropsForm) {
 
   return (
     <div className="checkout-form checkout-form--ancho">
-      <p className="metodo-panel__texto">
-        Te llevamos a PayPal para que apruebes el pago de {dinero(total)}. Al terminar regresas aquí y tu pedido se
-        confirma al instante. El pedido queda apartado por 3 horas.
-      </p>
-      <ErrorPago error={error} />
+      <p className="metodo-panel__texto">{ch.paypalTexto(dinero(total, locale))}</p>
+      <ErrorPago error={error} locale={locale} />
       <button className="btn btn--grande btn--paypal" type="button" onClick={continuar} disabled={enviando}>
-        {enviando ? "Conectando con PayPal..." : "Continuar a PayPal"}
+        {enviando ? ch.paypalConectando : ch.paypalContinuar}
       </button>
     </div>
   );
 }
 
-function FormOxxo({ crearPedido, irAlPedido, user }: PropsForm) {
+function FormOxxo({ crearPedido, irAlPedido, user, locale }: PropsForm) {
   const [nombre, setNombre] = useState(user?.nombre ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ch = t(locale).checkout;
 
   async function generar(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -715,25 +662,25 @@ function FormOxxo({ crearPedido, irAlPedido, user }: PropsForm) {
   return (
     <form onSubmit={generar} className="checkout-form">
       <label>
-        Nombre y apellido
+        {ch.oxxoNombre}
         <input
           type="text"
           value={nombre}
           onChange={(e) => setNombre(e.target.value)}
           required
           autoComplete="name"
-          placeholder="Como aparecerá en la ficha"
+          placeholder={ch.oxxoNombrePh}
         />
       </label>
       <label>
-        Email
+        {ch.oxxoEmail}
         <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
       </label>
 
-      <ErrorPago error={error} />
+      <ErrorPago error={error} locale={locale} />
 
       <button className="btn btn--primario btn--grande" type="submit" disabled={enviando}>
-        {enviando ? "Generando ficha..." : "Generar ficha OXXO"}
+        {enviando ? ch.oxxoGenerando : ch.oxxoGenerar}
       </button>
     </form>
   );
@@ -745,10 +692,10 @@ interface PropsSinDatos extends PropsForm {
   texto: string;
 }
 
-// SPEI y link de pago: no piden datos, solo un botón.
-function FormSinDatos({ metodo, boton, texto, crearPedido, irAlPedido }: PropsSinDatos) {
+function FormSinDatos({ metodo, boton, texto, crearPedido, irAlPedido, locale }: PropsSinDatos) {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const ch = t(locale).checkout;
 
   async function generar() {
     setEnviando(true);
@@ -765,9 +712,9 @@ function FormSinDatos({ metodo, boton, texto, crearPedido, irAlPedido }: PropsSi
   return (
     <div className="checkout-form checkout-form--ancho">
       <p className="metodo-panel__texto">{texto}</p>
-      <ErrorPago error={error} />
+      <ErrorPago error={error} locale={locale} />
       <button className="btn btn--primario btn--grande" type="button" onClick={generar} disabled={enviando}>
-        {enviando ? "Generando..." : boton}
+        {enviando ? ch.generando : boton}
       </button>
     </div>
   );

@@ -4,8 +4,9 @@
 //
 // PWA: enlaza el manifest y los íconos, y registra el service worker
 // (public/sw.js) cuando la página ya terminó de cargar.
-// Fuentes: se sirven desde la propia app (fontsource), no desde Google Fonts,
-// y las dos que se ven primero se precargan.
+// i18n: define <html lang>, etiquetas <link rel="alternate" hreflang="..."> y
+// propaga el locale activo a TopBar, AsistenteChat y páginas.
+import { getRelativeLocaleUrl } from "astro:i18n";
 import "@fontsource-variable/dm-sans/wght.css";
 import "@fontsource/dm-serif-display/latin-400.css";
 import "@fontsource/caveat/latin-700.css";
@@ -18,27 +19,47 @@ import "../styles/tienda.css";
 import TopBar from "../components/catalogo/TopBar.astro";
 import Footer from "../components/catalogo/Footer.astro";
 import AsistenteChat from "../components/asistente/AsistenteChat.tsx";
+import { obtenerLocale, quitarPrefijoIdioma, t, type Locale } from "../i18n/index.ts";
 
 interface Props {
   title?: string;
   description?: string;
+  locale?: Locale;
+  conAlternos?: boolean;
 }
 
-const DESCRIPCION =
-  "VinyLink: tienda en línea de discos de vinilo, audífonos e instrumentos musicales. Paga con tarjeta, OXXO, SPEI o PayPal y pregúntale a Vinny, nuestro asistente con IA.";
-const { title, description = DESCRIPCION } = Astro.props;
+const locale = Astro.props.locale ?? obtenerLocale(Astro.currentLocale);
+const tr = t(locale);
+const { title, description = tr.meta.descripcion, conAlternos } = Astro.props;
+
+const esAdmin = Astro.url.pathname.startsWith("/admin");
 // El asistente es para clientes: no aparece en el panel admin.
-const conAsistente = !Astro.url.pathname.startsWith("/admin");
+const conAsistente = !esAdmin;
+const mostrarAlternos = conAlternos ?? (!esAdmin && !Astro.url.pathname.endsWith("/404"));
+
+const rutaBase = quitarPrefijoIdioma(Astro.url.pathname).replace(/^\/+/, "");
+const query = Astro.url.search;
+const hrefEs = new URL(`${getRelativeLocaleUrl("es", rutaBase)}${query}`, Astro.url.origin).href;
+const hrefEn = new URL(`${getRelativeLocaleUrl("en", rutaBase)}${query}`, Astro.url.origin).href;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang={locale}>
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{title ? `${title} · VinyLink` : "VinyLink — Tienda de discos"}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title ? `${title} ${tr.meta.sufijo}` : tr.meta.tituloBase}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#242321" />
+    {
+      mostrarAlternos && (
+        <>
+          <link rel="alternate" hreflang="es" href={hrefEs} />
+          <link rel="alternate" hreflang="en" href={hrefEn} />
+          <link rel="alternate" hreflang="x-default" href={hrefEs} />
+        </>
+      )
+    }
     <link rel="preload" href={dmSans} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={dmSerif} as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -48,17 +69,28 @@ const conAsistente = !Astro.url.pathname.startsWith("/admin");
   </head>
   <body>
     <div class="app">
-      <TopBar />
+      <TopBar locale={locale} mostrarIdioma={!esAdmin} />
       <div class="app__body">
         <slot name="sidebar" />
         <main class="app__main">
+          <div id="aviso-offline" class="aviso-offline" role="status" hidden>
+            <span>{tr.nav.sinConexion}</span>
+          </div>
           <slot />
         </main>
       </div>
       <Footer />
     </div>
-    {conAsistente && <AsistenteChat client:idle />}
+    {conAsistente && <AsistenteChat client:idle locale={locale} />}
     <script>
+      const avisoOffline = document.getElementById("aviso-offline");
+      const actualizarEstadoRed = () => {
+        if (avisoOffline) avisoOffline.hidden = navigator.onLine;
+      };
+      actualizarEstadoRed();
+      window.addEventListener("online", actualizarEstadoRed);
+      window.addEventListener("offline", actualizarEstadoRed);
+
       if ("serviceWorker" in navigator) {
         addEventListener("load", () => {
           navigator.serviceWorker.register("/sw.js").catch(() => {

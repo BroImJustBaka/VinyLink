@@ -1,0 +1,43 @@
+---
+// Dueño: Persona B. Checkout con pagos de Stripe.
+import Layout from "../../layouts/Layout.astro";
+import CheckoutForm from "../../components/carrito/CheckoutForm.tsx";
+import { graphqlServer } from "../../lib/graphql";
+import { QUERY_CONFIG_PAGOS, QUERY_MIS_DIRECCIONES } from "../../lib/queries/pagos.ts";
+import type { ConfigPagos, DireccionGuardada } from "../../lib/tipos.ts";
+import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale);
+
+const user = Astro.locals.user;
+
+let pagos: ConfigPagos | null = null;
+let errorConfig: string | null = null;
+try {
+  ({ configPagos: pagos } = await graphqlServer(Astro.cookies, QUERY_CONFIG_PAGOS));
+} catch (err) {
+  errorConfig = err instanceof Error ? err.message : String(err);
+}
+let direcciones: DireccionGuardada[] = [];
+try {
+  ({ misDirecciones: direcciones } = await graphqlServer(Astro.cookies, QUERY_MIS_DIRECCIONES));
+} catch {
+  // Sin libreta el checkout funciona igual: se escribe la dirección a mano.
+}
+---
+
+<Layout title={tr.checkout.titulo} locale={locale}>
+  <CheckoutForm
+    client:only="react"
+    user={user}
+    pagos={pagos}
+    errorConfig={errorConfig}
+    direcciones={direcciones}
+    locale={locale}
+  />
+</Layout>

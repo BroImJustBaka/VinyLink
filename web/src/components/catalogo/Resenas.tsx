@@ -13,16 +13,18 @@ import {
 } from "../../lib/agente.ts";
 import { fecha } from "../../lib/formato.ts";
 import { mensajeDe } from "../../lib/tipos.ts";
+import { rutaEnIdioma, t, type Locale } from "../../i18n/index.ts";
 
 interface Props {
   productoId: string;
   conSesion: boolean;
+  locale?: Locale;
 }
 
 export function Estrellas({ valor, etiqueta }: { valor: number; etiqueta?: string }) {
   const llenas = Math.round(valor);
   return (
-    <span className="estrellas" role="img" aria-label={etiqueta ?? `${valor} de 5 estrellas`}>
+    <span className="estrellas" role="img" aria-label={etiqueta ?? `${valor}`}>
       {"★".repeat(llenas)}
       <span className="estrellas__vacias">{"★".repeat(5 - llenas)}</span>
     </span>
@@ -31,7 +33,7 @@ export function Estrellas({ valor, etiqueta }: { valor: number; etiqueta?: strin
 
 const VACIA: NuevaResena = { calificacion: 0, titulo: "", texto: "" };
 
-export default function Resenas({ productoId, conSesion }: Props) {
+export default function Resenas({ productoId, conSesion, locale = "es" }: Props) {
   const [datos, setDatos] = useState<DatosResenas | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [formAbierto, setFormAbierto] = useState(false);
@@ -39,6 +41,7 @@ export default function Resenas({ productoId, conSesion }: Props) {
   const [enviando, setEnviando] = useState(false);
   const [errorForm, setErrorForm] = useState<string | null>(null);
   const idForm = useId();
+  const tr = t(locale);
 
   useEffect(() => {
     let vigente = true;
@@ -63,7 +66,7 @@ export default function Resenas({ productoId, conSesion }: Props) {
 
   async function enviar(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (nueva.calificacion < 1) return setErrorForm("Elige de 1 a 5 estrellas.");
+    if (nueva.calificacion < 1) return setErrorForm(tr.resenas.errorEstrellas);
     setEnviando(true);
     setErrorForm(null);
     try {
@@ -89,47 +92,49 @@ export default function Resenas({ productoId, conSesion }: Props) {
 
   return (
     <section className="resenas" aria-labelledby={`${idForm}-titulo`}>
-      <h3 id={`${idForm}-titulo`}>Reseñas</h3>
+      <h3 id={`${idForm}-titulo`}>{tr.resenas.titulo}</h3>
       {error && <p className="muted">{error}</p>}
-      {!datos && !error && <p className="muted">Cargando reseñas…</p>}
+      {!datos && !error && <p className="muted">{tr.resenas.cargando}</p>}
 
       {datos && (
         <>
           {datos.total > 0 && datos.promedio !== null ? (
             <p className="resenas__resumen">
-              <Estrellas valor={datos.promedio} etiqueta={`Promedio: ${datos.promedio} de 5 estrellas`} />
+              <Estrellas valor={datos.promedio} etiqueta={tr.resenas.promedioLabel(datos.promedio)} />
               <strong>{datos.promedio.toFixed(1)}</strong>
               <span className="muted">
-                ({datos.total} {datos.total === 1 ? "reseña" : "reseñas"})
+                ({datos.total} {tr.resenas.conteo(datos.total)})
               </span>
             </p>
           ) : (
-            <p className="muted">Todavía no hay reseñas. ¡Sé la primera persona en opinar!</p>
+            <p className="muted">{tr.resenas.sinResenas}</p>
           )}
 
           {!formAbierto &&
             (conSesion ? (
               <div className="resenas__acciones">
                 <button type="button" className="btn btn--chico" onClick={abrirForm}>
-                  {mia ? "Editar mi reseña" : "Escribir una reseña"}
+                  {mia ? tr.resenas.editar : tr.resenas.escribir}
                 </button>
                 {mia && (
                   <button type="button" className="btn btn--chico btn--peligro" onClick={borrar} disabled={enviando}>
-                    Borrar mi reseña
+                    {tr.resenas.borrar}
                   </button>
                 )}
               </div>
             ) : (
               <p className="muted">
-                <a href={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}>Inicia sesión</a>{" "}
-                para escribir una reseña.
+                <a href={`${rutaEnIdioma(locale, "login")}?next=${encodeURIComponent(location.pathname + location.search)}`}>
+                  {tr.resenas.iniciaSesion}
+                </a>{" "}
+                {tr.resenas.paraEscribir}
               </p>
             ))}
 
           {formAbierto && (
             <form className="resenas__form" onSubmit={enviar}>
               <fieldset className="resenas__calificar">
-                <legend>Calificación</legend>
+                <legend>{tr.resenas.calificacion}</legend>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <label key={n} className={n <= nueva.calificacion ? "activa" : undefined}>
                     <input
@@ -140,13 +145,11 @@ export default function Resenas({ productoId, conSesion }: Props) {
                       onChange={() => setNueva({ ...nueva, calificacion: n })}
                     />
                     <span aria-hidden="true">★</span>
-                    <span className="sr-only">
-                      {n} {n === 1 ? "estrella" : "estrellas"}
-                    </span>
+                    <span className="sr-only">{tr.resenas.estrella(n)}</span>
                   </label>
                 ))}
               </fieldset>
-              <label htmlFor={`${idForm}-tit`}>Título</label>
+              <label htmlFor={`${idForm}-tit`}>{tr.resenas.tituloCampo}</label>
               <input
                 id={`${idForm}-tit`}
                 required
@@ -155,7 +158,7 @@ export default function Resenas({ productoId, conSesion }: Props) {
                 value={nueva.titulo}
                 onChange={(e) => setNueva({ ...nueva, titulo: e.target.value })}
               />
-              <label htmlFor={`${idForm}-txt`}>Tu opinión</label>
+              <label htmlFor={`${idForm}-txt`}>{tr.resenas.opinionCampo}</label>
               <textarea
                 id={`${idForm}-txt`}
                 required
@@ -172,10 +175,10 @@ export default function Resenas({ productoId, conSesion }: Props) {
               )}
               <div className="resenas__acciones">
                 <button type="submit" className="btn btn--primario btn--chico" disabled={enviando}>
-                  {enviando ? "Guardando…" : "Publicar"}
+                  {enviando ? tr.resenas.publicando : tr.resenas.publicar}
                 </button>
                 <button type="button" className="btn btn--chico" onClick={() => setFormAbierto(false)}>
-                  Cancelar
+                  {tr.resenas.cancelar}
                 </button>
               </div>
             </form>
@@ -186,13 +189,13 @@ export default function Resenas({ productoId, conSesion }: Props) {
               {datos.resenas.map((r) => (
                 <li key={r.id}>
                   <p className="resenas__cabecera">
-                    <Estrellas valor={r.calificacion} />
+                    <Estrellas valor={r.calificacion} etiqueta={tr.resenas.valorLabel(r.calificacion)} />
                     <strong>{r.titulo}</strong>
                   </p>
                   <p>{r.texto}</p>
                   <p className="muted resenas__autor">
-                    {r.autor} · {fecha(r.fecha)}
-                    {r.compraVerificada && <span className="resenas__verificada"> · ✓ Compra verificada</span>}
+                    {r.autor} · {fecha(r.fecha, locale)}
+                    {r.compraVerificada && <span className="resenas__verificada">{tr.resenas.verificada}</span>}
                   </p>
                 </li>
               ))}

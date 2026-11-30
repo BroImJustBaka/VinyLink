@@ -2,16 +2,17 @@
 // Dueño: Persona A. Migrado de front/src/components/Hero.jsx.
 // `imagen` es opcional: la home le pasa la foto de una categoría del catálogo
 // para usarla como fondo editorial; sin imagen queda el fondo de surcos.
-// La foto es un <img> (no un background de CSS) para que el navegador la
-// descubra desde el HTML y la pida primero: suele ser el elemento más grande
-// de la página (LCP).
 import { imagen as optimizada, srcsetDe } from "../../lib/imagen.ts";
+import { obtenerLocale, t, type Locale } from "../../i18n/index.ts";
 
 interface Props {
   imagen?: string;
+  locale?: Locale;
 }
 
-const { imagen } = Astro.props;
+const { imagen, locale: localeProp } = Astro.props;
+const locale = localeProp ?? obtenerLocale(Astro.currentLocale);
+const tr = t(locale);
 ---
 
 <section class:list={["hero", { "hero--foto": imagen }]}>
@@ -21,7 +22,7 @@ const { imagen } = Astro.props;
         class="hero__foto"
         src={optimizada(imagen, 840, null)}
         srcset={srcsetDe(imagen, [600, 840, 1280], false)}
-        sizes="(max-width: 720px) 100vw, 900px"
+        sizes="(max-width: 767px) 100vw, 900px"
         alt=""
         width="840"
         height="560"
@@ -31,7 +32,7 @@ const { imagen } = Astro.props;
     )
   }
   <div class="hero__contenido">
-    <h1>Música e instrumentos de todo tipo para todo tipo de personas</h1>
-    <p>Explora nuestras categorías y arma tu pedido en minutos.</p>
+    <h1>{tr.hero.titulo}</h1>
+    <p>{tr.hero.subtitulo}</p>
   </div>
 </section>

@@ -1,21 +1,26 @@
 ---
-// Dueño: Persona C. Migración de front/src/views/PerfilView.jsx.
-// El middleware ya redirige a /login si no hay sesión, así que aquí
-// Astro.locals.user existe. No necesita ser una isla React ni usar stores.
-// Muestra el historial de pedidos que expone B (misPedidos) y la cuenta:
-// datos personales, cambio de contraseña y libreta de direcciones. Cada
-// formulario es un POST con un campo `accion` (funciona sin JavaScript).
-import Layout from "../layouts/Layout.astro";
-import { graphqlServer } from "../lib/graphql";
-import { QUERY_MIS_PEDIDOS } from "../lib/queries/pedidos.ts";
+// Dueño: Persona C. Perfil, historial de pedidos, cuenta y direcciones.
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "../../layouts/Layout.astro";
+import { graphqlServer } from "../../lib/graphql";
+import { QUERY_MIS_PEDIDOS } from "../../lib/queries/pedidos.ts";
 import {
   QUERY_MI_CUENTA,
   MUTATION_ACTUALIZAR_PERFIL,
   MUTATION_CAMBIAR_PASSWORD,
   MUTATION_ELIMINAR_DIRECCION,
-} from "../lib/queries/auth.ts";
-import { dinero, fecha, telefono, ESTADOS_PEDIDO } from "../lib/formato.ts";
-import { esPersonal, NOMBRES_ROL } from "../lib/permisos.ts";
+} from "../../lib/queries/auth.ts";
+import { dinero, fecha, telefono, nombreEstadoPedido } from "../../lib/formato.ts";
+import { esPersonal, NOMBRES_ROL } from "../../lib/permisos.ts";
+import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale);
+const pf = tr.perfil;
 
 type Pedido = {
   id: string;
@@ -26,11 +31,7 @@ type Pedido = {
 };
 
 const usuario = Astro.locals.user!;
-const AVISOS: Record<string, string> = {
-  perfil: "Tus datos se guardaron.",
-  password: "Tu contraseña cambió. Cerramos tus otras sesiones.",
-  direccion: "Dirección eliminada.",
-};
+const AVISOS: Record<string, string> = pf.avisos;
 let errorCuenta: string | null = null;
 
 if (Astro.request.method === "POST") {
@@ -43,7 +44,7 @@ if (Astro.request.method === "POST") {
         telefono: String(form.get("telefono") ?? "").trim() || null,
       });
     } else if (accion === "password") {
-      if (form.get("nueva") !== form.get("confirmar")) throw new Error("Las contraseñas nuevas no coinciden");
+      if (form.get("nueva") !== form.get("confirmar")) throw new Error(pf.passNoCoinciden);
       await graphqlServer(Astro.cookies, MUTATION_CAMBIAR_PASSWORD, {
         actual: String(form.get("actual") ?? ""),
         nueva: String(form.get("nueva") ?? ""),
@@ -51,7 +52,7 @@ if (Astro.request.method === "POST") {
     } else if (accion === "direccion") {
       await graphqlServer(Astro.cookies, MUTATION_ELIMINAR_DIRECCION, { id: String(form.get("id")) });
     }
-    return Astro.redirect(`/perfil?ok=${accion}`, 303);
+    return Astro.redirect(`${getRelativeLocaleUrl(locale, "perfil")}?ok=${accion}`, 303);
   } catch (err) {
     errorCuenta = err instanceof Error ? err.message : String(err);
   }
@@ -70,54 +71,55 @@ let error: string | null = null;
 try {
   ({ misPedidos: pedidos } = await graphqlServer(Astro.cookies, QUERY_MIS_PEDIDOS));
 } catch (err) {
-  error = err instanceof Error ? err.message : "No se pudo cargar el historial";
+  error = err instanceof Error ? err.message : String(err);
 }
 
 const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0);
 ---
 
-<Layout title="Perfil">
+<Layout title={pf.titulo} locale={locale}>
   <section class="perfil-view">
-    <h2>Bienvenido, {cuenta?.me.nombre ?? usuario.nombre}</h2>
+    <h2>{pf.bienvenido(cuenta?.me.nombre ?? usuario.nombre)}</h2>
     <p class="muted">
       {usuario.email}
       {esPersonal(usuario) && ` · ${NOMBRES_ROL[usuario.rol as keyof typeof NOMBRES_ROL] ?? usuario.rol}`}
     </p>
 
     <div class="perfil-view__acciones">
-      <a class="btn btn--primario" href="/carrito">🛒 Ir al carrito</a>
-      {esPersonal(usuario) && <a class="btn" href="/admin">Panel de administración</a>}
+      <a class="btn btn--primario" href={getRelativeLocaleUrl(locale, "carrito")}>{pf.irCarrito}</a>
+      {esPersonal(usuario) && <a class="btn" href="/admin">{pf.panelAdmin}</a>}
 
       <form method="POST" action="/logout">
-        <button class="btn btn--link" type="submit">Cerrar sesión</button>
+        <input type="hidden" name="locale" value={locale} />
+        <button class="btn btn--link" type="submit">{pf.cerrarSesion}</button>
       </form>
     </div>
 
-    <h3 class="perfil-view__subtitulo">Mis pedidos</h3>
+    <h3 class="perfil-view__subtitulo">{pf.misPedidos}</h3>
 
     {
       error ? (
         <div class="error-box">
-          <p>No se pudo cargar tu historial: {error}</p>
+          <p>{pf.errorHistorial(error)}</p>
         </div>
       ) : pedidos.length === 0 ? (
         <p class="muted">
-          Todavía no has hecho ningún pedido. <a href="/">Explora el catálogo</a>
+          {pf.noPedidos} <a href={getRelativeLocaleUrl(locale, "")}>{pf.exploraCatalogo}</a>
         </p>
       ) : (
         <ul class="pedidos-lista">
           {pedidos.map((p) => (
             <li>
-              <a class="pedido-fila" href={`/pedido/${p.id}`}>
-                <strong>Pedido #{p.id}</strong>
-                <span class="muted">{fecha(p.fecha)}</span>
+              <a class="pedido-fila" href={getRelativeLocaleUrl(locale, `pedido/${p.id}`)}>
+                <strong>{pf.pedidoNumero(p.id)}</strong>
+                <span class="muted">{fecha(p.fecha, locale)}</span>
                 <span class="muted">
-                  {piezas(p)} {piezas(p) === 1 ? "pieza" : "piezas"} ·{" "}
+                  {piezas(p)} {piezas(p) === 1 ? pf.pieza : pf.piezas} ·{" "}
                   <span class={`estado estado--${p.estado}`}>
-                    {ESTADOS_PEDIDO[p.estado as keyof typeof ESTADOS_PEDIDO] ?? p.estado}
+                    {nombreEstadoPedido(p.estado, locale)}
                   </span>
                 </span>
-                <span class="precio">{dinero(p.total)}</span>
+                <span class="precio">{dinero(p.total, locale)}</span>
               </a>
             </li>
           ))}
@@ -125,7 +127,7 @@ const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0)
       )
     }
 
-    <h3 class="perfil-view__subtitulo">Mi cuenta</h3>
+    <h3 class="perfil-view__subtitulo">{pf.miCuenta}</h3>
     {aviso && <div class="confirmacion-box"><span>✓ {aviso}</span></div>}
     {
       errorCuenta && (
@@ -138,35 +140,35 @@ const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0)
       cuenta && (
         <div class="perfil-cuenta">
           <form method="post">
-            <h3>Mis datos</h3>
+            <h3>{pf.misDatos}</h3>
             <input type="hidden" name="accion" value="perfil" />
             <label>
-              Nombre
+              {pf.nombre}
               <input type="text" name="nombre" required minlength="2" maxlength="80" value={cuenta.me.nombre} autocomplete="name" />
             </label>
             <label>
-              Teléfono (10 dígitos)
+              {pf.telefono}
               <input type="tel" name="telefono" maxlength="14" value={cuenta.me.telefono ?? ""} autocomplete="tel-national" />
             </label>
-            <button class="btn" type="submit">Guardar</button>
+            <button class="btn" type="submit">{pf.guardar}</button>
           </form>
 
           <form method="post">
-            <h3>Cambiar contraseña</h3>
+            <h3>{pf.cambiarPass}</h3>
             <input type="hidden" name="accion" value="password" />
             <label>
-              Contraseña actual
+              {pf.passActual}
               <input type="password" name="actual" required autocomplete="current-password" />
             </label>
             <label>
-              Contraseña nueva
+              {pf.passNueva}
               <input type="password" name="nueva" required minlength="6" maxlength="72" autocomplete="new-password" />
             </label>
             <label>
-              Repite la contraseña nueva
+              {pf.repitePassNueva}
               <input type="password" name="confirmar" required minlength="6" maxlength="72" autocomplete="new-password" />
             </label>
-            <button class="btn" type="submit">Cambiar contraseña</button>
+            <button class="btn" type="submit">{pf.cambiarPass}</button>
           </form>
         </div>
       )
@@ -174,9 +176,9 @@ const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0)
     {
       cuenta && (
         <div class="perfil-direcciones">
-          <h3>Mis direcciones</h3>
+          <h3>{pf.misDirecciones}</h3>
           {cuenta.misDirecciones.length === 0 ? (
-            <p class="muted">Todavía no guardas direcciones. Se agregan al pagar un pedido.</p>
+            <p class="muted">{pf.sinDirecciones}</p>
           ) : (
             <ul>
               {cuenta.misDirecciones.map((d: any) => (
@@ -186,11 +188,11 @@ const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0)
                     <br />
                     {d.calle}, {d.colonia}, {d.ciudad}, {d.estado}, C.P. {d.cp}
                   </address>
-                  <form method="post" onsubmit="return confirm('¿Borrar esta dirección? Tus pedidos la conservan.')">
+                  <form method="post" onsubmit={`return confirm('${pf.confirmarBorrarDir}')`}>
                     <input type="hidden" name="accion" value="direccion" />
                     <input type="hidden" name="id" value={d.id} />
                     <button class="btn btn--chico btn--peligro" type="submit">
-                      Borrar
+                      {pf.borrar}
                     </button>
                   </form>
                 </li>

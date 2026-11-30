@@ -6,17 +6,23 @@
 // sincronización del carrito con la sesión una vez por carga de página.
 import { useEffect } from "react";
 import { useCartStore } from "../../stores/cart.ts";
+import { rutaEnIdioma, t, type Locale } from "../../i18n/index.ts";
 
-export default function CartBadge() {
+interface Props {
+  locale?: Locale;
+}
+
+export default function CartBadge({ locale = "es" }: Props) {
   const cantidadTotal = useCartStore((s) => s.cantidadTotal());
+  const tr = t(locale);
 
   useEffect(() => {
     useCartStore.getState().sincronizar();
   }, []);
 
   return (
-    <a className="topbar__carrito" href="/carrito">
-      🛒 Carrito
+    <a className="topbar__carrito" href={rutaEnIdioma(locale, "carrito")}>
+      <span aria-hidden="true">🛒</span> <span>{tr.nav.carrito}</span>
       {cantidadTotal > 0 && <span className="badge">{cantidadTotal}</span>}
     </a>
   );

@@ -1,6 +1,6 @@
 /* Tienda: modal de producto (precio en dólares y reseñas) y botón de PayPal. */
 .modal {
-  max-height: calc(100dvh - 40px);
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
 }

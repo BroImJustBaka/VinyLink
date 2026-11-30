@@ -1,0 +1,100 @@
+---
+// Dueño: Persona A. Lista de productos de una categoría (/categoria/[id] o /en/categoria/[id]).
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "../../../layouts/Layout.astro";
+import Sidebar from "../../../components/catalogo/Sidebar.astro";
+import ProductGrid from "../../../components/catalogo/ProductGrid.astro";
+import ProductModal from "../../../components/catalogo/ProductModal.tsx";
+import ErrorBox from "../../../components/catalogo/ErrorBox.astro";
+import { graphqlServer } from "../../../lib/graphql";
+import { QUERY_CATEGORIA, QUERY_BUSCAR } from "../../../lib/queries/catalogo.ts";
+import { obtenerLocale, t, validarParamLocale } from "../../../i18n/index.ts";
+import { traducirCategoria } from "../../../i18n/catalogo.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale);
+
+type Producto = {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  precio: number;
+  stock: number;
+  imagen: string;
+};
+type Categoria = { id: string; nombre: string; descripcion: string; productos: Producto[] };
+
+const { id } = Astro.params;
+const q = (Astro.url.searchParams.get("q") ?? "").trim();
+
+let categoria: Categoria | null = null;
+let productos: Producto[] = [];
+let aproximada = false;
+let error: string | null = null;
+try {
+  ({ categoria } = await graphqlServer(Astro.cookies, QUERY_CATEGORIA, { id }));
+  productos = categoria?.productos ?? [];
+  if (categoria && q) {
+    ({
+      buscar: { productos, aproximada },
+    } = await graphqlServer(Astro.cookies, QUERY_BUSCAR, { texto: q, categoriaId: categoria.id }));
+  }
+} catch (err) {
+  error = (err as Error).message;
+  Astro.response.status = 502;
+}
+
+if (!error && !categoria) {
+  return Astro.rewrite(locale === "en" ? "/en/404" : "/404");
+}
+
+const catVista = categoria ? traducirCategoria(categoria, locale) : null;
+const homeUrl = getRelativeLocaleUrl(locale, "");
+---
+
+<Layout title={catVista?.nombre ?? tr.nav.categorias} locale={locale}>
+  <Fragment slot="sidebar"><Sidebar locale={locale} /></Fragment>
+
+  <section>
+    <a class="btn btn--link" href={homeUrl}>{tr.categoria.volver}</a>
+
+    {error && <ErrorBox mensaje={tr.categoria.error(error)} locale={locale} />}
+
+    {
+      catVista && (
+        <>
+          <h2>{catVista.nombre}</h2>
+          <p class="muted">{catVista.descripcion}</p>
+
+          {q && (
+            <p class="filtro-activo">
+              {tr.categoria.resultadosEn(q, catVista.nombre)} ·{" "}
+              <a class="btn btn--link" href={getRelativeLocaleUrl(locale, `categoria/${catVista.id}`)}>
+                {tr.categoria.quitarFiltro}
+              </a>{" "}
+              ·{" "}
+              <a class="btn btn--link" href={`${getRelativeLocaleUrl(locale, "buscar")}?q=${encodeURIComponent(q)}`}>
+                {tr.categoria.buscarEnTienda}
+              </a>
+            </p>
+          )}
+          {q && aproximada && <p class="aviso-info">{tr.categoria.aproximada(q)}</p>}
+
+          {productos.length === 0 ? (
+            <p class="muted vacio">
+              {q ? tr.categoria.sinResultadosBusqueda : tr.categoria.sinProductos}
+            </p>
+          ) : (
+            <ProductGrid productos={productos} locale={locale} />
+          )}
+        </>
+      )
+    }
+  </section>
+
+  <ProductModal client:load conSesion={!!Astro.locals.user} locale={locale} />
+</Layout>

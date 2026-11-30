@@ -2,24 +2,33 @@
 // Isla React (client:only) porque el carrito vive en el navegador.
 import { useCartStore } from "../../stores/cart.ts";
 import { imagen } from "../../lib/imagen.ts";
+import { dinero } from "../../lib/formato.ts";
+import { rutaEnIdioma, t, type Locale } from "../../i18n/index.ts";
+import { traducirTextoCatalogo } from "../../i18n/catalogo.ts";
 
-export default function CartView() {
+interface Props {
+  locale?: Locale;
+}
+
+export default function CartView({ locale = "es" }: Props) {
   const items = useCartStore((s) => s.items);
   const total = useCartStore((s) => s.total());
   const sincronizado = useCartStore((s) => s.sincronizado);
   const error = useCartStore((s) => s.error);
   const cambiarCantidad = useCartStore((s) => s.cambiarCantidad);
   const quitarProducto = useCartStore((s) => s.quitarProducto);
+  const tr = t(locale);
+  const homeUrl = rutaEnIdioma(locale, "");
 
   if (items.length === 0) {
     return (
       <section>
-        <h2>Carrito</h2>
+        <h2>{tr.carrito.titulo}</h2>
         {!sincronizado ? (
-          <p className="muted">Cargando tu carrito...</p>
+          <p className="muted">{tr.carrito.cargando}</p>
         ) : (
           <p className="muted">
-            Tu carrito está vacío. <a href="/">Seguir comprando</a>
+            {tr.carrito.vacio} <a href={homeUrl}>{tr.carrito.seguirComprando}</a>
           </p>
         )}
         {error && <p className="error-box">{error}</p>}
@@ -29,7 +38,7 @@ export default function CartView() {
 
   return (
     <section>
-      <h2>Carrito</h2>
+      <h2>{tr.carrito.titulo}</h2>
 
       {error && (
         <div className="error-box">
@@ -38,44 +47,51 @@ export default function CartView() {
       )}
 
       <ul className="cart-list">
-        {items.map((item) => (
-          <li key={item.id} className="cart-item">
-            <img src={imagen(item.imagen, 128)} alt={item.nombre} width={64} height={64} loading="lazy" />
-            <div className="cart-item__info">
-              <strong>{item.nombre}</strong>
-              <span className="muted">${item.precio.toFixed(2)} c/u</span>
-            </div>
+        {items.map((item) => {
+          const nombre = traducirTextoCatalogo(item.nombre, locale);
+          return (
+            <li key={item.id} className="cart-item">
+              <img src={imagen(item.imagen, 128)} alt={nombre} width={64} height={64} loading="lazy" />
+              <div className="cart-item__info">
+                <strong>{nombre}</strong>
+                <span className="muted">
+                  {dinero(item.precio, locale)} {tr.carrito.porUnidad}
+                </span>
+              </div>
 
-            <input
-              type="number"
-              min="1"
-              value={item.cantidad}
-              aria-label={`Cantidad de ${item.nombre}`}
-              onChange={(e) => {
-                const n = parseInt(e.target.value, 10);
-                if (!Number.isNaN(n)) cambiarCantidad(item.id, n);
-              }}
-            />
+              <input
+                type="number"
+                min="1"
+                value={item.cantidad}
+                aria-label={tr.carrito.cantidadDe(nombre)}
+                onChange={(e) => {
+                  const n = parseInt(e.target.value, 10);
+                  if (!Number.isNaN(n)) cambiarCantidad(item.id, n);
+                }}
+              />
 
-            <span className="precio">${(item.precio * item.cantidad).toFixed(2)}</span>
+              <span className="precio">{dinero(item.precio * item.cantidad, locale)}</span>
 
-            <button className="btn btn--link" onClick={() => quitarProducto(item.id)}>
-              Quitar
-            </button>
-          </li>
-        ))}
+              <button className="btn btn--link" onClick={() => quitarProducto(item.id)}>
+                {tr.carrito.quitar}
+              </button>
+            </li>
+          );
+        })}
       </ul>
 
       <div className="cart-total">
-        <strong>Total: ${total.toFixed(2)}</strong>
+        <strong>
+          {tr.carrito.total}: {dinero(total, locale)}
+        </strong>
       </div>
 
       <div className="cart-acciones">
-        <a className="btn" href="/">
-          Seguir comprando
+        <a className="btn" href={homeUrl}>
+          {tr.carrito.seguirComprando}
         </a>
-        <a className="btn btn--primario" href="/checkout">
-          Ir a checkout
+        <a className="btn btn--primario" href={rutaEnIdioma(locale, "checkout")}>
+          {tr.carrito.irCheckout}
         </a>
       </div>
     </section>

@@ -1,6 +1,5 @@
 /* ============================================================
-   Envío, cupones, línea de tiempo y tiempo real. Lo usan la tienda
-   (checkout, pedido, perfil) y el panel; se importa en Layout.astro.
+   Envío, cupones, línea de tiempo y tiempo real. Mobile-First.
    ============================================================ */
 
 /* Aviso "este pedido cambió" (isla PedidoEnVivo) y "llegaron pedidos". */
@@ -60,11 +59,11 @@
   font-size: 0.8rem;
 }
 
-/* --- Checkout: dirección, cupón y desglose --- */
+/* --- Checkout: dirección, cupón y desglose (mobile-first) --- */
 .checkout-seccion {
   border: 1px solid var(--carbon-a10);
   border-radius: 10px;
-  padding: 16px 18px;
+  padding: 14px 16px;
   margin: 0 0 18px;
   background: var(--paper);
   min-width: 0;
@@ -75,7 +74,7 @@
 }
 .campos-direccion {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px 14px;
 }
 .campos-direccion label {
@@ -93,6 +92,7 @@
   border: 1px solid var(--carbon-a20);
   border-radius: 6px;
   background: #fff;
+  width: 100%;
   min-width: 0;
 }
 .campos-direccion__ancho {
@@ -147,11 +147,11 @@
   margin: 6px 0 0;
 }
 
-/* --- Perfil: datos de la cuenta y libreta de direcciones --- */
+/* --- Perfil: datos de la cuenta y libreta de direcciones (mobile-first) --- */
 .perfil-cuenta {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   margin: 20px 0;
 }
 .perfil-cuenta form,
@@ -163,6 +163,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 .perfil-cuenta label {
   display: flex;
@@ -186,34 +187,40 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  flex-wrap: wrap;
   gap: 12px;
   border-top: 1px solid var(--carbon-a10);
   padding-top: 10px;
 }
 
-@media (max-width: 720px) {
-  .campos-direccion,
-  .perfil-cuenta {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* --- Página del pedido (cliente) --- */
+/* --- Página del pedido (cliente, mobile-first) --- */
 .pedido-view__desglose {
   max-width: 360px;
   margin-left: auto;
 }
 .pedido-view__extra {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
   margin: 24px 0;
 }
 .pedido-view__extra h3 {
   margin: 0 0 8px;
 }
-@media (max-width: 720px) {
+
+@media (min-width: 768px) {
+  .checkout-seccion {
+    padding: 16px 18px;
+  }
+  .campos-direccion,
+  .perfil-cuenta,
   .pedido-view__extra {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .perfil-cuenta {
+    gap: 20px;
+  }
+  .pedido-view__extra {
+    gap: 24px;
   }
 }

@@ -14,6 +14,7 @@ import { obtenerTipoCambio } from "../../lib/tipoCambio.ts";
 import { dinero, dolares } from "../../lib/formato.ts";
 import { imagen, srcsetDe } from "../../lib/imagen.ts";
 import type { ProductoVista, TipoCambio } from "../../lib/tipos.ts";
+import { rutaEnIdioma, t, type Locale } from "../../i18n/index.ts";
 import Resenas from "./Resenas.tsx";
 
 const SUB_STOCK = `
@@ -29,14 +30,16 @@ interface StockActualizado {
 interface Props {
   /** Si hay sesión (para ofrecer escribir una reseña). */
   conSesion?: boolean;
+  locale?: Locale;
 }
 
-export default function ProductModal({ conSesion = false }: Props) {
+export default function ProductModal({ conSesion = false, locale = "es" }: Props) {
   const [producto, setProducto] = useState<ProductoVista | null>(null);
   const [cantidad, setCantidad] = useState(1);
   const [agregado, setAgregado] = useState<{ nombre: string; cantidad: number } | null>(null);
   const [tipoCambio, setTipoCambio] = useState<TipoCambio | null>(null);
   const agregarProducto = useCartStore((s) => s.agregarProducto);
+  const tr = t(locale);
 
   // Delegación de eventos: una sola escucha para todas las tarjetas.
   useEffect(() => {
@@ -83,8 +86,8 @@ export default function ProductModal({ conSesion = false }: Props) {
   // Aviso breve después de agregar ("Agregado al carrito").
   useEffect(() => {
     if (!agregado) return;
-    const t = setTimeout(() => setAgregado(null), 2500);
-    return () => clearTimeout(t);
+    const tmr = setTimeout(() => setAgregado(null), 2500);
+    return () => clearTimeout(tmr);
   }, [agregado]);
 
   const cerrar = () => setProducto(null);
@@ -94,7 +97,8 @@ export default function ProductModal({ conSesion = false }: Props) {
       {agregado &&
         createPortal(
           <div className="toast" role="status">
-            ✓ {agregado.cantidad} × {agregado.nombre} agregado al carrito · <a href="/carrito">Ver carrito</a>
+            {tr.producto.agregadoToast(agregado.cantidad, agregado.nombre)}
+            <a href={rutaEnIdioma(locale, "carrito")}>{tr.home.verCarrito}</a>
           </div>,
           document.body
         )}
@@ -106,10 +110,10 @@ export default function ProductModal({ conSesion = false }: Props) {
               className="modal"
               role="dialog"
               aria-modal="true"
-              aria-label={`Detalle de ${producto.nombre}`}
+              aria-label={tr.producto.verDetalle(producto.nombre)}
               onClick={(e) => e.stopPropagation()}
             >
-              <button className="modal__cerrar" onClick={cerrar} aria-label="Cerrar" autoFocus>
+              <button className="modal__cerrar" onClick={cerrar} aria-label={tr.producto.cerrar} autoFocus>
                 ✕
               </button>
               <img
@@ -123,22 +127,28 @@ export default function ProductModal({ conSesion = false }: Props) {
               <h2>{producto.nombre}</h2>
               <p className="muted">{producto.descripcion}</p>
               <p className="precio">
-                {dinero(producto.precio)}
+                {dinero(producto.precio, locale)}
                 {tipoCambio && (
                   <span
                     className="precio__dolares"
-                    title={`Tipo de cambio ${tipoCambio.valor.toFixed(4)} (${tipoCambio.fuente}, ${tipoCambio.fecha})`}
+                    title={tr.producto.tipoCambioTitle(
+                      tipoCambio.valor.toFixed(4),
+                      tipoCambio.fuente,
+                      tipoCambio.fecha
+                    )}
                   >
                     {" "}
-                    ≈ {dolares(producto.precio / tipoCambio.valor)}
+                    ≈ {dolares(producto.precio / tipoCambio.valor, locale)}
                   </span>
                 )}
               </p>
-              <p className="muted">{producto.stock > 0 ? `${producto.stock} disponibles` : "Sin stock"}</p>
+              <p className="muted">
+                {producto.stock > 0 ? tr.producto.disponibles(producto.stock) : tr.producto.sinStock}
+              </p>
 
               {producto.stock > 0 && (
                 <div className="modal__cantidad">
-                  <label htmlFor="cantidad">Cantidad</label>
+                  <label htmlFor="cantidad">{tr.producto.cantidad}</label>
                   <input
                     id="cantidad"
                     type="number"
@@ -161,10 +171,10 @@ export default function ProductModal({ conSesion = false }: Props) {
                   cerrar();
                 }}
               >
-                {producto.stock === 0 ? "Sin stock" : "Agregar al carrito"}
+                {producto.stock === 0 ? tr.producto.sinStock : tr.producto.agregar}
               </button>
 
-              <Resenas productoId={String(producto.id)} conSesion={conSesion} />
+              <Resenas productoId={String(producto.id)} conSesion={conSesion} locale={locale} />
             </div>
           </div>,
           document.body

@@ -8,7 +8,7 @@
   "start_url": "/?origen=app",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#f3ebdd",
   "theme_color": "#242321",
   "categories": ["shopping", "music"],

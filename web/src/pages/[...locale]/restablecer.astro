@@ -1,11 +1,17 @@
 ---
 // Dueño: Persona C. Link del correo de recuperación: /restablecer?token=...
-// El token viaja en un campo oculto del formulario (no se guarda en ningún
-// lado del navegador). Al cambiarla se cierran las demás sesiones y se pide
-// iniciar sesión con la contraseña nueva.
-import Layout from "../layouts/Layout.astro";
-import { graphqlServer } from "../lib/graphql";
-import { MUTATION_RESTABLECER_PASSWORD } from "../lib/queries/auth.ts";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import Layout from "../../layouts/Layout.astro";
+import { graphqlServer } from "../../lib/graphql";
+import { MUTATION_RESTABLECER_PASSWORD } from "../../lib/queries/auth.ts";
+import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+
+const paramLocale = Astro.params.locale;
+if (!validarParamLocale(paramLocale)) {
+  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
+}
+const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const tr = t(locale);
 
 let token = Astro.url.searchParams.get("token") ?? "";
 let listo = false;
@@ -16,7 +22,7 @@ if (Astro.request.method === "POST") {
   token = String(form.get("token") ?? "");
   const password = String(form.get("password") ?? "");
   try {
-    if (password !== form.get("confirmar")) throw new Error("Las contraseñas no coinciden");
+    if (password !== form.get("confirmar")) throw new Error(tr.auth.passNoCoinciden);
     await graphqlServer(Astro.cookies, MUTATION_RESTABLECER_PASSWORD, { token, password });
     listo = true;
   } catch (err) {
@@ -25,44 +31,47 @@ if (Astro.request.method === "POST") {
 }
 ---
 
-<Layout title="Nueva contraseña">
+<Layout title={tr.auth.nuevaPassTitulo} locale={locale}>
   <section class="auth-form">
-    <h2>Elige una contraseña nueva</h2>
+    <h2>{tr.auth.eligeNuevaPass}</h2>
     {
       listo ? (
         <>
           <div class="confirmacion-box">
-            <span>✓ Tu contraseña cambió. Por seguridad cerramos tus sesiones abiertas.</span>
+            <span>{tr.auth.passCambiada}</span>
           </div>
-          <a class="btn btn--primario" href="/login">
-            Iniciar sesión
+          <a class="btn btn--primario" href={getRelativeLocaleUrl(locale, "login")}>
+            {tr.auth.iniciarSesion}
           </a>
         </>
       ) : !token ? (
         <div class="error-box">
           <p>
-            El link está incompleto. <a href="/olvide">Pide uno nuevo</a>.
+            {tr.auth.linkIncompleto} <a href={getRelativeLocaleUrl(locale, "olvide")}>{tr.auth.pedirNuevo}</a>.
           </p>
         </div>
       ) : (
         <form method="POST" class="checkout-form">
           <input type="hidden" name="token" value={token} />
           <label>
-            Contraseña nueva
+            {tr.auth.nuevaPass}
             <input type="password" name="password" required minlength="6" maxlength="72" autocomplete="new-password" />
           </label>
           <label>
-            Repite la contraseña
+            {tr.auth.repitePass}
             <input type="password" name="confirmar" required minlength="6" maxlength="72" autocomplete="new-password" />
           </label>
           {error && (
             <div class="error-box">
               <p>
-                {error} {error.includes("venció") && <a href="/olvide">Pedir otro link</a>}
+                {error}{" "}
+                {error.includes("venció") && (
+                  <a href={getRelativeLocaleUrl(locale, "olvide")}>{tr.auth.pedirOtroLink}</a>
+                )}
               </p>
             </div>
           )}
-          <button class="btn btn--primario" type="submit">Guardar contraseña</button>
+          <button class="btn btn--primario" type="submit">{tr.auth.guardarPass}</button>
         </form>
       )
     }
