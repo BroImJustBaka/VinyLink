@@ -4,34 +4,30 @@
 //
 // Búsqueda (?q=): dentro de /categoria/[id] filtra esa categoría (el form se
 // manda a la misma página); en cualquier otra página va a /buscar (o /en/buscar).
-import { getRelativeLocaleUrl } from "astro:i18n";
 import CartBadge from "../carrito/CartBadge.tsx";
 import UserMenu from "../auth/UserMenu.astro";
-import { obtenerLocale, quitarPrefijoIdioma, t, type Locale } from "../../i18n/index.ts";
+import { cambiarIdiomaUrl, quitarPrefijoIdioma, rutaEnIdioma, t } from "../../i18n/index.ts";
 
 interface Props {
-  locale?: Locale;
   mostrarIdioma?: boolean;
 }
 
-const locale = Astro.props.locale ?? obtenerLocale(Astro.currentLocale);
+const { locale } = Astro.locals;
 const mostrarIdioma = Astro.props.mostrarIdioma ?? true;
 const tr = t(locale);
 
 const q = Astro.url.searchParams.get("q") ?? "";
 const rutaSinLocale = quitarPrefijoIdioma(Astro.url.pathname);
 const enCategoria = /^\/categoria\/[^/]+\/?$/.test(rutaSinLocale);
-const accion = enCategoria ? Astro.url.pathname : getRelativeLocaleUrl(locale, "buscar");
+const accion = enCategoria ? Astro.url.pathname : rutaEnIdioma(locale, "buscar");
 const placeholder = enCategoria ? tr.nav.buscarCatPlaceholder : tr.nav.buscarPlaceholder;
 
-const rutaBase = rutaSinLocale === "/" ? "" : rutaSinLocale.slice(1);
-const query = Astro.url.search;
-const urlEs = `${getRelativeLocaleUrl("es", rutaBase)}${query}`;
-const urlEn = `${getRelativeLocaleUrl("en", rutaBase)}${query}`;
+const urlEs = cambiarIdiomaUrl(Astro.url, "es");
+const urlEn = cambiarIdiomaUrl(Astro.url, "en");
 ---
 
 <header class="topbar">
-  <a class="topbar__logo" href={getRelativeLocaleUrl(locale, "")}>VinyLink</a>
+  <a class="topbar__logo" href={rutaEnIdioma(locale, "")}>VinyLink</a>
 
   <form role="search" method="get" action={accion} class="topbar__busqueda">
     <input
@@ -71,6 +67,6 @@ const urlEn = `${getRelativeLocaleUrl("en", rutaBase)}${query}`;
     }
 
     <CartBadge client:only="react" locale={locale} />
-    <UserMenu locale={locale} />
+    <UserMenu />
   </div>
 </header>

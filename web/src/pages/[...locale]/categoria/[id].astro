@@ -1,6 +1,5 @@
 ---
 // Dueño: Persona A. Lista de productos de una categoría (/categoria/[id] o /en/categoria/[id]).
-import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../../../layouts/Layout.astro";
 import Sidebar from "../../../components/catalogo/Sidebar.astro";
 import ProductGrid from "../../../components/catalogo/ProductGrid.astro";
@@ -8,14 +7,10 @@ import ProductModal from "../../../components/catalogo/ProductModal.tsx";
 import ErrorBox from "../../../components/catalogo/ErrorBox.astro";
 import { graphqlServer } from "../../../lib/graphql";
 import { QUERY_CATEGORIA, QUERY_BUSCAR } from "../../../lib/queries/catalogo.ts";
-import { obtenerLocale, t, validarParamLocale } from "../../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../../i18n/index.ts";
 import { traducirCategoria } from "../../../i18n/catalogo.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 
 type Producto = {
@@ -49,20 +44,20 @@ try {
 }
 
 if (!error && !categoria) {
-  return Astro.rewrite(locale === "en" ? "/en/404" : "/404");
+  return Astro.rewrite("/404");
 }
 
 const catVista = categoria ? traducirCategoria(categoria, locale) : null;
-const homeUrl = getRelativeLocaleUrl(locale, "");
+const homeUrl = rutaEnIdioma(locale, "");
 ---
 
-<Layout title={catVista?.nombre ?? tr.nav.categorias} locale={locale}>
-  <Fragment slot="sidebar"><Sidebar locale={locale} /></Fragment>
+<Layout title={catVista?.nombre ?? tr.nav.categorias}>
+  <Fragment slot="sidebar"><Sidebar /></Fragment>
 
   <section>
     <a class="btn btn--link" href={homeUrl}>{tr.categoria.volver}</a>
 
-    {error && <ErrorBox mensaje={tr.categoria.error(error)} locale={locale} />}
+    {error && <ErrorBox mensaje={tr.categoria.error(error)} />}
 
     {
       catVista && (
@@ -73,11 +68,11 @@ const homeUrl = getRelativeLocaleUrl(locale, "");
           {q && (
             <p class="filtro-activo">
               {tr.categoria.resultadosEn(q, catVista.nombre)} ·{" "}
-              <a class="btn btn--link" href={getRelativeLocaleUrl(locale, `categoria/${catVista.id}`)}>
+              <a class="btn btn--link" href={rutaEnIdioma(locale, `categoria/${catVista.id}`)}>
                 {tr.categoria.quitarFiltro}
               </a>{" "}
               ·{" "}
-              <a class="btn btn--link" href={`${getRelativeLocaleUrl(locale, "buscar")}?q=${encodeURIComponent(q)}`}>
+              <a class="btn btn--link" href={`${rutaEnIdioma(locale, "buscar")}?q=${encodeURIComponent(q)}`}>
                 {tr.categoria.buscarEnTienda}
               </a>
             </p>
@@ -89,7 +84,7 @@ const homeUrl = getRelativeLocaleUrl(locale, "");
               {q ? tr.categoria.sinResultadosBusqueda : tr.categoria.sinProductos}
             </p>
           ) : (
-            <ProductGrid productos={productos} locale={locale} />
+            <ProductGrid productos={productos} />
           )}
         </>
       )

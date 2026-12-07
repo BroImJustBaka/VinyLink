@@ -1,22 +1,17 @@
 ---
 // Dueño: Persona C. Igual que /login pero con la mutation `registrar`.
-import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../../layouts/Layout.astro";
 import AuthForm from "../../components/auth/AuthForm.astro";
 import { graphqlServer } from "../../lib/graphql";
 import { MUTATION_REGISTRAR } from "../../lib/queries/auth.ts";
 import { guardarSesion, destinoSeguro } from "../../components/auth/session";
-import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../i18n/index.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 
 const next = destinoSeguro(Astro.url.searchParams.get("next"), "");
-const destino = next || getRelativeLocaleUrl(locale, "perfil");
+const destino = next || rutaEnIdioma(locale, "perfil");
 
 if (Astro.locals.user) return Astro.redirect(destino);
 
@@ -44,6 +39,6 @@ if (Astro.request.method === "POST") {
 }
 ---
 
-<Layout title={tr.auth.crearCuenta} locale={locale}>
-  <AuthForm modo="registro" error={error} next={next} nombre={nombre} email={email} locale={locale} />
+<Layout title={tr.auth.crearCuenta}>
+  <AuthForm modo="registro" error={error} next={next} nombre={nombre} email={email} />
 </Layout>

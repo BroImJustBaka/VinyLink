@@ -1,6 +1,5 @@
 ---
 // Dueño: Persona C. Perfil, historial de pedidos, cuenta y direcciones.
-import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../../layouts/Layout.astro";
 import { graphqlServer } from "../../lib/graphql";
 import { QUERY_MIS_PEDIDOS } from "../../lib/queries/pedidos.ts";
@@ -12,13 +11,9 @@ import {
 } from "../../lib/queries/auth.ts";
 import { dinero, fecha, telefono, nombreEstadoPedido } from "../../lib/formato.ts";
 import { esPersonal, NOMBRES_ROL } from "../../lib/permisos.ts";
-import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../i18n/index.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 const pf = tr.perfil;
 
@@ -52,7 +47,7 @@ if (Astro.request.method === "POST") {
     } else if (accion === "direccion") {
       await graphqlServer(Astro.cookies, MUTATION_ELIMINAR_DIRECCION, { id: String(form.get("id")) });
     }
-    return Astro.redirect(`${getRelativeLocaleUrl(locale, "perfil")}?ok=${accion}`, 303);
+    return Astro.redirect(`${rutaEnIdioma(locale, "perfil")}?ok=${accion}`, 303);
   } catch (err) {
     errorCuenta = err instanceof Error ? err.message : String(err);
   }
@@ -77,7 +72,7 @@ try {
 const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0);
 ---
 
-<Layout title={pf.titulo} locale={locale}>
+<Layout title={pf.titulo}>
   <section class="perfil-view">
     <h2>{pf.bienvenido(cuenta?.me.nombre ?? usuario.nombre)}</h2>
     <p class="muted">
@@ -86,7 +81,7 @@ const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0)
     </p>
 
     <div class="perfil-view__acciones">
-      <a class="btn btn--primario" href={getRelativeLocaleUrl(locale, "carrito")}>{pf.irCarrito}</a>
+      <a class="btn btn--primario" href={rutaEnIdioma(locale, "carrito")}>{pf.irCarrito}</a>
       {esPersonal(usuario) && <a class="btn" href="/admin">{pf.panelAdmin}</a>}
 
       <form method="POST" action="/logout">
@@ -104,13 +99,13 @@ const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0)
         </div>
       ) : pedidos.length === 0 ? (
         <p class="muted">
-          {pf.noPedidos} <a href={getRelativeLocaleUrl(locale, "")}>{pf.exploraCatalogo}</a>
+          {pf.noPedidos} <a href={rutaEnIdioma(locale, "")}>{pf.exploraCatalogo}</a>
         </p>
       ) : (
         <ul class="pedidos-lista">
           {pedidos.map((p) => (
             <li>
-              <a class="pedido-fila" href={getRelativeLocaleUrl(locale, `pedido/${p.id}`)}>
+              <a class="pedido-fila" href={rutaEnIdioma(locale, `pedido/${p.id}`)}>
                 <strong>{pf.pedidoNumero(p.id)}</strong>
                 <span class="muted">{fecha(p.fecha, locale)}</span>
                 <span class="muted">

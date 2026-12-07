@@ -1,16 +1,11 @@
 ---
 // Dueño: Persona C. Link del correo de recuperación: /restablecer?token=...
-import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../../layouts/Layout.astro";
 import { graphqlServer } from "../../lib/graphql";
 import { MUTATION_RESTABLECER_PASSWORD } from "../../lib/queries/auth.ts";
-import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../i18n/index.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 
 let token = Astro.url.searchParams.get("token") ?? "";
@@ -31,7 +26,7 @@ if (Astro.request.method === "POST") {
 }
 ---
 
-<Layout title={tr.auth.nuevaPassTitulo} locale={locale}>
+<Layout title={tr.auth.nuevaPassTitulo}>
   <section class="auth-form">
     <h2>{tr.auth.eligeNuevaPass}</h2>
     {
@@ -40,14 +35,14 @@ if (Astro.request.method === "POST") {
           <div class="confirmacion-box">
             <span>{tr.auth.passCambiada}</span>
           </div>
-          <a class="btn btn--primario" href={getRelativeLocaleUrl(locale, "login")}>
+          <a class="btn btn--primario" href={rutaEnIdioma(locale, "login")}>
             {tr.auth.iniciarSesion}
           </a>
         </>
       ) : !token ? (
         <div class="error-box">
           <p>
-            {tr.auth.linkIncompleto} <a href={getRelativeLocaleUrl(locale, "olvide")}>{tr.auth.pedirNuevo}</a>.
+            {tr.auth.linkIncompleto} <a href={rutaEnIdioma(locale, "olvide")}>{tr.auth.pedirNuevo}</a>.
           </p>
         </div>
       ) : (
@@ -66,7 +61,7 @@ if (Astro.request.method === "POST") {
               <p>
                 {error}{" "}
                 {error.includes("venció") && (
-                  <a href={getRelativeLocaleUrl(locale, "olvide")}>{tr.auth.pedirOtroLink}</a>
+                  <a href={rutaEnIdioma(locale, "olvide")}>{tr.auth.pedirOtroLink}</a>
                 )}
               </p>
             </div>

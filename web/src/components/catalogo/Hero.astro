@@ -3,15 +3,14 @@
 // `imagen` es opcional: la home le pasa la foto de una categoría del catálogo
 // para usarla como fondo editorial; sin imagen queda el fondo de surcos.
 import { imagen as optimizada, srcsetDe } from "../../lib/imagen.ts";
-import { obtenerLocale, t, type Locale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 interface Props {
   imagen?: string;
-  locale?: Locale;
 }
 
-const { imagen, locale: localeProp } = Astro.props;
-const locale = localeProp ?? obtenerLocale(Astro.currentLocale);
+const { imagen } = Astro.props;
+const { locale } = Astro.locals;
 const tr = t(locale);
 ---
 

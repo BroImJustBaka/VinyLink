@@ -1,21 +1,20 @@
 ---
-// Dueño: Persona A. Página 404 en español.
-import { getRelativeLocaleUrl } from "astro:i18n";
+// Dueño: Persona A. Página 404 (sirve para los dos idiomas).
 import Layout from "../layouts/Layout.astro";
 import Sidebar from "../components/catalogo/Sidebar.astro";
-import { localeDeRuta, t } from "../i18n/index.ts";
+import { rutaEnIdioma, t } from "../i18n/index.ts";
 
-const locale = localeDeRuta(Astro.url.pathname);
+const { locale } = Astro.locals;
 const tr = t(locale).error404;
 ---
 
-<Layout title={tr.titulo} locale={locale} conAlternos={false}>
-  <Fragment slot="sidebar"><Sidebar locale={locale} /></Fragment>
+<Layout title={tr.titulo} conAlternos={false}>
+  <Fragment slot="sidebar"><Sidebar /></Fragment>
 
   <section class="no-encontrado">
     <p class="no-encontrado__codigo">404</p>
     <h2>{tr.subtitulo}</h2>
     <p class="muted">{tr.texto}</p>
-    <a class="btn btn--primario" href={getRelativeLocaleUrl(locale, "")}>{tr.volver}</a>
+    <a class="btn btn--primario" href={rutaEnIdioma(locale, "")}>{tr.volver}</a>
   </section>
 </Layout>

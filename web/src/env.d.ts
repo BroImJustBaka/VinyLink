@@ -13,6 +13,8 @@ declare namespace App {
   interface Locals {
     // null = visitante sin sesión. Lo llena src/middleware.ts en cada request.
     user: Usuario | null;
+    // Idioma según la URL. También lo llena el middleware.
+    locale: import("./i18n/index.ts").Locale;
   }
 }
 

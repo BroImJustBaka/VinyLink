@@ -1,14 +1,9 @@
 ---
 // Dueño: Persona C. Hueco del TopBar: sesión del usuario.
-import { getRelativeLocaleUrl } from "astro:i18n";
 import { esPersonal } from "../../lib/permisos.ts";
-import { obtenerLocale, t, type Locale } from "../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../i18n/index.ts";
 
-interface Props {
-  locale?: Locale;
-}
-
-const locale = Astro.props.locale ?? obtenerLocale(Astro.currentLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 const user = Astro.locals.user;
 ---
@@ -23,11 +18,11 @@ const user = Astro.locals.user;
 
 {
   user ? (
-    <a class="topbar__perfil" href={getRelativeLocaleUrl(locale, "perfil")}>
+    <a class="topbar__perfil" href={rutaEnIdioma(locale, "perfil")}>
       👤 {user.nombre.split(" ")[0]}
     </a>
   ) : (
-    <a class="topbar__perfil" href={getRelativeLocaleUrl(locale, "login")}>
+    <a class="topbar__perfil" href={rutaEnIdioma(locale, "login")}>
       {tr.nav.iniciarSesion}
     </a>
   )

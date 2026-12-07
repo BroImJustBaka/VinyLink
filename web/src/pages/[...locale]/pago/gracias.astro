@@ -1,28 +1,23 @@
 ---
 // A esta página regresa Stripe después de pagar un link de pago.
-import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../../../layouts/Layout.astro";
-import { obtenerLocale, t, validarParamLocale } from "../../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../../i18n/index.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale).gracias;
 
 const pedido = Astro.url.searchParams.get("pedido");
 const numero = pedido && /^\d+$/.test(pedido) ? pedido : null;
 ---
 
-<Layout title={tr.titulo} locale={locale}>
+<Layout title={tr.titulo}>
   <section class="no-encontrado">
     <p class="no-encontrado__codigo" aria-hidden="true">✓</p>
     <h2>{tr.titulo}</h2>
     <p class="muted">
       {numero ? tr.recibimosPedido(numero) : tr.recibimosGenerico} {tr.oxxoNota}
     </p>
-    <a class="btn btn--primario" href={numero ? getRelativeLocaleUrl(locale, `pedido/${numero}`) : getRelativeLocaleUrl(locale, "")}>
+    <a class="btn btn--primario" href={numero ? rutaEnIdioma(locale, `pedido/${numero}`) : rutaEnIdioma(locale, "")}>
       {numero ? tr.verPedido : tr.volverTienda}
     </a>
   </section>

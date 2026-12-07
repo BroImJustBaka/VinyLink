@@ -48,14 +48,6 @@ export default defineConfig({
   output: 'server',
   integrations: [react(), swPrecache()],
 
-  i18n: {
-    defaultLocale: 'es',
-    locales: ['es', 'en'],
-    routing: {
-      prefixDefaultLocale: false,
-    },
-  },
-
   // Modo middleware: server.mjs monta el SSR en Express con compresión y
   // caché de archivos estáticos (ver ese archivo).
   adapter: node({

@@ -11,7 +11,7 @@
 //      · Respaldo /offline.html cuando no hay red ni copia guardada.
 //      · Nunca cachea rutas privadas (/api/*, /admin/*, /checkout, /pedido, /perfil, /login, etc.).
 
-const VERSION = "vinylink-v5";
+const VERSION = "vinylink-v6";
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const PAGINAS = `${VERSION}-paginas`;

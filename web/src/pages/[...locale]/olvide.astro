@@ -1,16 +1,11 @@
 ---
 // Dueño: Persona C. "¿Olvidaste tu contraseña?"
-import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../../layouts/Layout.astro";
 import { graphqlServer } from "../../lib/graphql";
 import { MUTATION_SOLICITAR_RESTABLECIMIENTO } from "../../lib/queries/auth.ts";
-import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../i18n/index.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 
 let enviado = false;
@@ -29,7 +24,7 @@ if (Astro.request.method === "POST") {
 }
 ---
 
-<Layout title={tr.auth.olvideTitulo} locale={locale}>
+<Layout title={tr.auth.olvideTitulo}>
   <section class="auth-form">
     <h2>{tr.auth.olvideTitulo}</h2>
     {
@@ -55,6 +50,6 @@ if (Astro.request.method === "POST") {
         </form>
       )
     }
-    <a class="btn btn--link" href={getRelativeLocaleUrl(locale, "login")}>{tr.auth.volverLogin}</a>
+    <a class="btn btn--link" href={rutaEnIdioma(locale, "login")}>{tr.auth.volverLogin}</a>
   </section>
 </Layout>

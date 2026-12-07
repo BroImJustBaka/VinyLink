@@ -6,7 +6,7 @@ import { defineMiddleware } from "astro:middleware";
 import { SESSION_COOKIE, graphqlServer } from "./lib/graphql";
 import { QUERY_ME } from "./lib/queries/auth.ts";
 import { esPersonal, puede, seccionDe, seccionesDe } from "./lib/permisos.ts";
-import { localeDeRuta, quitarPrefijoIdioma, rutaEnIdioma } from "./i18n/index.ts";
+import { idiomaDeRuta, quitarPrefijoIdioma, rutaEnIdioma } from "./i18n/index.ts";
 
 // Rutas que exigen sesión (incluye subrutas: /checkout/algo y /en/checkout/algo).
 const PROTEGIDAS = ["/perfil", "/checkout", "/pedido", "/admin"];
@@ -18,6 +18,13 @@ const coincide = (pathname: string, rutas: string[]) =>
 
 export const onRequest = defineMiddleware(async (context, next) => {
   context.locals.user = null;
+  // Con ??= un rewrite a /404 conserva el idioma de la URL que escribió la persona.
+  context.locals.locale ??= idiomaDeRuta(context.url.pathname);
+
+  // Las páginas de src/pages/[...locale]/ aceptan cualquier texto como prefijo
+  // (/xyz/carrito); solo son válidos "sin prefijo" y "en".
+  const prefijo = context.params.locale;
+  if (prefijo !== undefined && prefijo !== "en") return context.rewrite("/404");
 
   // El proxy de las islas solo reenvía la cookie y /img solo sirve imágenes:
   // no necesitan `me` (ahorra un viaje al backend por petición).
@@ -36,12 +43,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   const { pathname, search } = context.url;
-  const locale = localeDeRuta(pathname);
   const sinLocale = quitarPrefijoIdioma(pathname);
 
   if (coincide(sinLocale, PROTEGIDAS) && !context.locals.user) {
-    // /admin no tiene versión en inglés: siempre va a /login.
-    const destinoLogin = coincide(pathname, SOLO_ADMIN) ? "/login" : rutaEnIdioma(locale, "login");
+    // /admin no tiene prefijo /en, así que desde el panel siempre va a /login.
+    const destinoLogin = rutaEnIdioma(context.locals.locale, "login");
     return context.redirect(`${destinoLogin}?next=${encodeURIComponent(pathname + search)}`);
   }
   // Un cliente que abre /admin ve un 404: no se revela que el panel existe.

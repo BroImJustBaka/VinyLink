@@ -1,6 +1,5 @@
 ---
 // Dueño: Persona B. Página de un pedido.
-import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../../../layouts/Layout.astro";
 import PanelPago from "../../../components/pagos/PanelPago.astro";
 import SeguimientoPago from "../../../components/pagos/SeguimientoPago.tsx";
@@ -10,14 +9,10 @@ import { ERROR_SIN_SESION, QUERY_PEDIDO } from "../../../lib/queries/pedidos.ts"
 import { MUTATION_SINCRONIZAR_PAGO } from "../../../lib/queries/pagos.ts";
 import { imagen } from "../../../lib/imagen.ts";
 import { dinero, fechaHora, telefono, nombreEstadoPedido, nombreMetodoPago } from "../../../lib/formato.ts";
-import { obtenerLocale, t, validarParamLocale } from "../../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../../i18n/index.ts";
 import { traducirTextoCatalogo } from "../../../i18n/catalogo.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale).pedido;
 
 const { id } = Astro.params;
@@ -29,7 +24,7 @@ if (regresoPaypal === "aprobado") {
   } catch {
     // Si falla, la página lo sigue intentando con SeguimientoPago.
   }
-  return Astro.redirect(getRelativeLocaleUrl(locale, `pedido/${id}`));
+  return Astro.redirect(rutaEnIdioma(locale, `pedido/${id}`));
 }
 
 let pedido = null;
@@ -39,18 +34,18 @@ try {
 } catch (err) {
   const mensaje = err instanceof Error ? err.message : String(err);
   if (mensaje.includes(ERROR_SIN_SESION)) {
-    return Astro.redirect(`${getRelativeLocaleUrl(locale, "login")}?next=${encodeURIComponent(Astro.url.pathname)}`);
+    return Astro.redirect(`${rutaEnIdioma(locale, "login")}?next=${encodeURIComponent(Astro.url.pathname)}`);
   }
   error = mensaje;
 }
 
-if (!error && !pedido) return Astro.rewrite(locale === "en" ? "/en/404" : "/404");
+if (!error && !pedido) return Astro.rewrite("/404");
 
 const pendiente = pedido?.estado === "pendiente";
 const puedeCancelar = pendiente && !(pedido.pago?.oxxo && pedido.pago.estado === "requiere_accion");
 ---
 
-<Layout title={tr.titulo(String(id))} locale={locale}>
+<Layout title={tr.titulo(String(id))}>
   {
     error ? (
       <div class="error-box">
@@ -58,7 +53,7 @@ const puedeCancelar = pendiente && !(pedido.pago?.oxxo && pedido.pago.estado ===
       </div>
     ) : (
       <section class="pedido-view">
-        <a class="btn btn--link" href={getRelativeLocaleUrl(locale, "perfil")}>{tr.misPedidos}</a>
+        <a class="btn btn--link" href={rutaEnIdioma(locale, "perfil")}>{tr.misPedidos}</a>
 
         <div class="pedido-view__cabecera">
           <h2>{tr.titulo(pedido.id)}</h2>
@@ -172,10 +167,10 @@ const puedeCancelar = pendiente && !(pedido.pago?.oxxo && pedido.pago.estado ===
         )}
 
         <div class="cart-acciones">
-          <a class="btn btn--primario" href={getRelativeLocaleUrl(locale, "")}>
+          <a class="btn btn--primario" href={rutaEnIdioma(locale, "")}>
             {tr.seguirComprando}
           </a>
-          <a class="btn" href={getRelativeLocaleUrl(locale, "perfil")}>
+          <a class="btn" href={rutaEnIdioma(locale, "perfil")}>
             {tr.verPedidos}
           </a>
         </div>

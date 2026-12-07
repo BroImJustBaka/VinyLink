@@ -3,7 +3,7 @@
 // La tarjeta se renderiza en el servidor. Al hacer click, la isla
 // ProductModal (que escucha los clicks en [data-producto]) abre el detalle.
 import { imagen, srcsetDe } from "../../lib/imagen.ts";
-import { obtenerLocale, t, type Locale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 import { traducirProducto } from "../../i18n/catalogo.ts";
 
 interface Props {
@@ -17,11 +17,10 @@ interface Props {
   };
   numero?: string;
   prioridad?: boolean;
-  locale?: Locale;
 }
 
-const { producto: raw, numero, prioridad = false, locale: localeProp } = Astro.props;
-const locale = localeProp ?? obtenerLocale(Astro.currentLocale);
+const { producto: raw, numero, prioridad = false } = Astro.props;
+const { locale } = Astro.locals;
 const tr = t(locale);
 const producto = traducirProducto(raw, locale);
 

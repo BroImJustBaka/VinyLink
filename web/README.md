@@ -11,7 +11,7 @@ Consulta el [README principal](../README.md) para la descripción completa.
 | `npm run build` | Compila a `./dist/` |
 | `npm start` | Servidor de producción (`server.mjs`: Express con compresión, caché y precalentado de imágenes) |
 | `npm run check` | Revisa tipos (Astro + TypeScript) |
-| `npm run iconos` | Regenera los íconos de la PWA y de la app Android |
+| `npm run iconos` | Regenera los íconos de la PWA |
 
 Variables de entorno (`.env`, ver `.env.example`). Astro las incrusta **al
 compilar**, así que en producción deben existir antes de `npm run build`:

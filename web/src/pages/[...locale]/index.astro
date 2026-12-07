@@ -8,13 +8,9 @@ import ErrorBox from "../../components/catalogo/ErrorBox.astro";
 import ContextSection from "../../components/catalogo/ContextSection.tsx";
 import { graphqlServer } from "../../lib/graphql";
 import { QUERY_CATEGORIAS } from "../../lib/queries/catalogo.ts";
-import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 
 type Categoria = { id: string; nombre: string; descripcion: string; imagen: string };
@@ -32,21 +28,21 @@ try {
 const imagenHero = categorias[0]?.imagen;
 ---
 
-<Layout locale={locale}>
-  <Fragment slot="sidebar"><Sidebar categorias={categorias} locale={locale} /></Fragment>
+<Layout>
+  <Fragment slot="sidebar"><Sidebar categorias={categorias} /></Fragment>
 
-  <Hero imagen={imagenHero} locale={locale} />
+  <Hero imagen={imagenHero} />
 
   <section>
     <h2>{tr.home.categorias}</h2>
 
-    {error && <ErrorBox mensaje={tr.home.errorCatalogo(error)} locale={locale} />}
+    {error && <ErrorBox mensaje={tr.home.errorCatalogo(error)} />}
 
     {
       !error && (
         <div class="grid grid--categorias">
           {categorias.map((cat) => (
-            <CategoryCard categoria={cat} locale={locale} />
+            <CategoryCard categoria={cat} />
           ))}
         </div>
       )

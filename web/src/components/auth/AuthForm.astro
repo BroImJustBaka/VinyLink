@@ -1,8 +1,7 @@
 ---
 // Dueño: Persona C. Migración de front/src/components/AuthForm.jsx a Astro:
 // formulario HTML con POST (sin JS). Lo usan /login y /registro.
-import { getRelativeLocaleUrl } from "astro:i18n";
-import { obtenerLocale, t, type Locale } from "../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../i18n/index.ts";
 
 interface Props {
   modo: "login" | "registro";
@@ -10,15 +9,14 @@ interface Props {
   next?: string;
   nombre?: string;
   email?: string;
-  locale?: Locale;
 }
 
-const { modo, error = null, next = "", nombre = "", email = "", locale: localeProp } = Astro.props;
-const locale = localeProp ?? obtenerLocale(Astro.currentLocale);
+const { modo, error = null, next = "", nombre = "", email = "" } = Astro.props;
+const { locale } = Astro.locals;
 const tr = t(locale);
 const query = next ? `?next=${encodeURIComponent(next)}` : "";
-const loginUrl = `${getRelativeLocaleUrl(locale, "login")}${query}`;
-const registroUrl = `${getRelativeLocaleUrl(locale, "registro")}${query}`;
+const loginUrl = `${rutaEnIdioma(locale, "login")}${query}`;
+const registroUrl = `${rutaEnIdioma(locale, "registro")}${query}`;
 ---
 
 <section class="auth-form">
@@ -78,7 +76,7 @@ const registroUrl = `${getRelativeLocaleUrl(locale, "registro")}${query}`;
     </button>
     {
       modo === "login" && (
-        <a class="btn btn--link" href={getRelativeLocaleUrl(locale, "olvide")}>
+        <a class="btn btn--link" href={rutaEnIdioma(locale, "olvide")}>
           {tr.auth.olvideLink}
         </a>
       )

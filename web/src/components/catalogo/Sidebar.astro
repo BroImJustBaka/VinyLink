@@ -2,18 +2,16 @@
 // Dueño: Persona A. Migrado de front/src/components/Sidebar.jsx.
 // Se usa dentro de <Fragment slot="sidebar"> en las páginas del catálogo.
 // La categoría activa sale de la URL (/categoria/[id] o /en/categoria/[id]).
-import { getRelativeLocaleUrl } from "astro:i18n";
 import { graphqlServer } from "../../lib/graphql";
 import { QUERY_CATEGORIAS } from "../../lib/queries/catalogo.ts";
-import { obtenerLocale, quitarPrefijoIdioma, t, type Locale } from "../../i18n/index.ts";
+import { quitarPrefijoIdioma, rutaEnIdioma, t } from "../../i18n/index.ts";
 import { traducirCategoria } from "../../i18n/catalogo.ts";
 
 interface Props {
   categorias?: { id: string; nombre: string }[];
-  locale?: Locale;
 }
 
-const locale = Astro.props.locale ?? obtenerLocale(Astro.currentLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 
 let categorias: { id: string; nombre: string }[] = Astro.props.categorias ?? [];
@@ -37,7 +35,7 @@ const activaId = quitarPrefijoIdioma(Astro.url.pathname).match(/^\/categoria\/([
         return (
           <li>
             <a
-              href={getRelativeLocaleUrl(locale, `categoria/${cat.id}`)}
+              href={rutaEnIdioma(locale, `categoria/${cat.id}`)}
               class:list={["sidebar__item", { "sidebar__item--activo": cat.id === activaId }]}
               aria-current={cat.id === activaId ? "page" : undefined}
             >

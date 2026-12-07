@@ -1,15 +1,14 @@
 ---
 // Dueño: Persona A. Aviso cuando el backend no responde. "Reintentar" ya no
 // vuelve a disparar un fetch en el navegador: recarga la página.
-import { obtenerLocale, t, type Locale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
 interface Props {
   mensaje: string;
-  locale?: Locale;
 }
 
-const { mensaje, locale: localeProp } = Astro.props;
-const locale = localeProp ?? obtenerLocale(Astro.currentLocale);
+const { mensaje } = Astro.props;
+const { locale } = Astro.locals;
 const tr = t(locale);
 ---
 

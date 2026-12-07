@@ -11,7 +11,6 @@ app.set("trust proxy", true);
 app.use(compression());
 
 app.use("/_astro", express.static(`${cliente}_astro`, { immutable: true, maxAge: "1y", index: false }));
-app.use("/.well-known", express.static(`${cliente}.well-known`, { dotfiles: "allow", index: false, maxAge: "1h" }));
 app.use(
   express.static(cliente, {
     index: false,

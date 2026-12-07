@@ -5,13 +5,9 @@ import CheckoutForm from "../../components/carrito/CheckoutForm.tsx";
 import { graphqlServer } from "../../lib/graphql";
 import { QUERY_CONFIG_PAGOS, QUERY_MIS_DIRECCIONES } from "../../lib/queries/pagos.ts";
 import type { ConfigPagos, DireccionGuardada } from "../../lib/tipos.ts";
-import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+import { t } from "../../i18n/index.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 
 const user = Astro.locals.user;
@@ -31,7 +27,7 @@ try {
 }
 ---
 
-<Layout title={tr.checkout.titulo} locale={locale}>
+<Layout title={tr.checkout.titulo}>
   <CheckoutForm
     client:only="react"
     user={user}

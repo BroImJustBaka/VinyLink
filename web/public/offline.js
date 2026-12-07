@@ -1,8 +1,6 @@
 (async function () {
-  const esIngles =
-    location.pathname === "/en" ||
-    location.pathname.startsWith("/en/") ||
-    (!location.pathname.startsWith("/") && navigator.language?.startsWith("en"));
+  // Mismo criterio que el resto de la tienda: el idioma sale de la URL.
+  const esIngles = /^\/en(\/|$)/.test(location.pathname);
 
   const textos = esIngles
     ? {

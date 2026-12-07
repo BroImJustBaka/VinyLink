@@ -1,6 +1,5 @@
 ---
 // Dueño: Persona A. Resultados de la búsqueda del TopBar en toda la tienda.
-import { getRelativeLocaleUrl } from "astro:i18n";
 import Layout from "../../layouts/Layout.astro";
 import Sidebar from "../../components/catalogo/Sidebar.astro";
 import ProductGrid from "../../components/catalogo/ProductGrid.astro";
@@ -8,13 +7,9 @@ import ProductModal from "../../components/catalogo/ProductModal.tsx";
 import ErrorBox from "../../components/catalogo/ErrorBox.astro";
 import { graphqlServer } from "../../lib/graphql";
 import { QUERY_BUSCAR } from "../../lib/queries/catalogo.ts";
-import { obtenerLocale, t, validarParamLocale } from "../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../i18n/index.ts";
 
-const paramLocale = Astro.params.locale;
-if (!validarParamLocale(paramLocale)) {
-  return Astro.rewrite(paramLocale?.startsWith("en/") ? "/en/404" : "/404");
-}
-const locale = obtenerLocale(Astro.currentLocale, paramLocale);
+const { locale } = Astro.locals;
 const tr = t(locale);
 
 const q = (Astro.url.searchParams.get("q") ?? "").trim();
@@ -34,16 +29,16 @@ if (q) {
 }
 ---
 
-<Layout title={q ? tr.buscar.tituloConQuery(q) : tr.buscar.titulo} locale={locale}>
-  <Fragment slot="sidebar"><Sidebar locale={locale} /></Fragment>
+<Layout title={q ? tr.buscar.tituloConQuery(q) : tr.buscar.titulo}>
+  <Fragment slot="sidebar"><Sidebar /></Fragment>
 
   <section>
-    <a class="btn btn--link" href={getRelativeLocaleUrl(locale, "")}>{tr.categoria.volver}</a>
+    <a class="btn btn--link" href={rutaEnIdioma(locale, "")}>{tr.categoria.volver}</a>
     <h2>{q ? tr.buscar.encabezadoConQuery(q) : tr.buscar.encabezado}</h2>
 
     {!q && <p class="muted">{tr.buscar.instruccion}</p>}
 
-    {error && <ErrorBox mensaje={tr.buscar.error(error)} locale={locale} />}
+    {error && <ErrorBox mensaje={tr.buscar.error(error)} />}
 
     {
       q && !error && (
@@ -56,7 +51,7 @@ if (q) {
           {productos.length === 0 ? (
             <p class="muted vacio">{tr.buscar.vacio(q)}</p>
           ) : (
-            <ProductGrid productos={productos} locale={locale} />
+            <ProductGrid productos={productos} />
           )}
         </>
       )

@@ -5,7 +5,7 @@ explora el catálogo por categorías, busca productos, arma su carrito, crea una
 cuenta y paga su pedido con tarjeta de crédito o débito, efectivo en OXXO,
 transferencia SPEI, un link de pago (Stripe) o **PayPal**. Después puede consultar
 su historial desde su perfil y preguntarle a **Vinny**, el asistente con IA.
-La tienda se instala en el teléfono como **PWA** o con el **APK de Android**. El personal de la tienda tiene un **back office**
+La tienda se instala en el teléfono como **PWA**. El personal de la tienda tiene un **back office**
 completo: ventas y reportes, pedidos con envío y guía, catálogo, inventario con
 kárdex y proveedores, clientes, cupones, correos, bitácora de auditoría y
 configuración, con roles (Admin, Almacén, Soporte, Finanzas) y avisos en tiempo
@@ -17,7 +17,7 @@ real por **GraphQL subscriptions** (WebSocket).
 - **Pagos:** [Stripe](https://stripe.com/mx) y [PayPal](https://developer.paypal.com) (modo de prueba/sandbox para desarrollo).
 - **Asistente con IA y reseñas:** microservicio en Python (FastAPI) con Gemini (Google AI Studio, plan gratuito) y MongoDB, en `agente/`.
 - **APIs de terceros:** Stripe, PayPal, Gemini, Banxico (tipo de cambio) y COPOMEX (códigos postales); Mercado Libre (comparador de precios) es opcional.
-- **App móvil:** PWA (manifest + service worker) y APK de Android (Trusted Web Activity, en `android/`).
+- **App móvil:** PWA (manifest + service worker).
 
 ## Funcionalidades
 
@@ -37,7 +37,7 @@ real por **GraphQL subscriptions** (WebSocket).
 | **Asistente Vinny** | Botón flotante en toda la tienda: busca productos, explica categorías, consulta los pedidos del cliente con sesión y da el tipo de cambio. Las tarjetas de producto del chat se agregan al carrito. Ver `agente/README.md`. |
 | **Reseñas** | Calificación y comentario en el detalle de producto (MongoDB). Se marca "compra verificada" si el cliente tiene un pedido pagado con ese producto. |
 | **Integraciones** | Precio aproximado en dólares (Banxico), autollenado de estado, ciudad y colonias por código postal (COPOMEX) y comparador de precios contra Mercado Libre en el panel (Productos → editar). `/admin/configuracion` muestra qué integraciones están configuradas. |
-| **PWA y app** | Manifest, íconos adaptables, service worker (`web/public/sw.js`) con página sin conexión y APK de Android firmado. Lighthouse en móvil: 95–100 en las cuatro categorías. |
+| **PWA** | Manifest, íconos adaptables, service worker (`web/public/sw.js`) con página sin conexión. Lighthouse en móvil: 95–100 en las cuatro categorías. |
 | **Cuentas** | Registro e inicio de sesión con contraseñas hasheadas (bcrypt), sesiones en base de datos y cookie `httpOnly`. Recuperar contraseña por correo, editar perfil y cambiar contraseña. Cuentas bloqueables. |
 
 ## Rutas
@@ -101,7 +101,7 @@ back/                     API GraphQL (Apollo Server + pg)
   pruebas/                pruebas automáticas (npm run probar) y demo (npm run demo)
 web/                      Frontend Astro (SSR con @astrojs/node) y PWA
   server.mjs              servidor de producción (Express + compresión + caché)
-  public/                 manifest, sw.js, offline.html, íconos y .well-known/assetlinks.json
+  public/                 manifest, sw.js, offline.html, e íconos
   src/
     pages/                rutas (ver tabla de arriba), api/graphql.ts y api/agente (proxies), img.ts (optimizador)
     layouts/Layout.astro  estructura común: TopBar, sidebar opcional y Footer
@@ -122,7 +122,6 @@ web/                      Frontend Astro (SSR con @astrojs/node) y PWA
     middleware.ts         llena Astro.locals.user y protege rutas
     styles/               estilos globales y de la app
 agente/                   Asistente con IA y reseñas (Python + FastAPI + MongoDB), ver agente/README.md
-android/                  App Android (Trusted Web Activity) que abre la PWA
 render.yaml               despliegue de los tres servicios en Render
 db.sql                    esquema y datos semilla (idempotente)
 ```
@@ -298,26 +297,13 @@ y usa su secreto en `STRIPE_WEBHOOK_SECRET`. Para cobrar dinero real hay que
 activar la cuenta de Stripe y cambiar las llaves `sk_test_`/`pk_test_` por
 `sk_live_`/`pk_live_`.
 
-## PWA y app de Android
+## PWA
 
 - **PWA:** `web/public/manifest.webmanifest`, íconos en `web/public/iconos/`
   (se regeneran con `npm run iconos` desde el SVG del disco), service worker
   `web/public/sw.js` (archivos con hash: primero caché; fotos: caché y se actualiza;
   páginas: siempre red con `offline.html` de respaldo; nunca guarda checkout,
   pedidos, perfil, panel ni `/api`).
-- **APK:** `android/` es un proyecto Gradle mínimo (Trusted Web Activity con
-  `androidbrowserhelper`) que abre la tienda publicada a pantalla completa. El
-  dominio se cambia en `android/gradle.properties` (`twaHost`). Para compilar:
-
-  ```bash
-  cd android
-  ./gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
-  ```
-
-  La firma usa `android/keystore.properties` y `android/vinylink.keystore`, que
-  **no** se suben al repositorio (guárdalos: sin ellos no se puede actualizar la
-  app). La huella SHA-256 de esa llave va en `web/public/.well-known/assetlinks.json`;
-  si no coincide, la app abre la tienda con barra de direcciones.
 
 ## API GraphQL
 
