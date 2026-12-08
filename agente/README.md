@@ -1,6 +1,6 @@
 # VinyLink Agente
 
-Microservicio en **Python (FastAPI)** con dos funciones:
+Microservicio en **Python (FastAPI)** con tres funciones:
 
 1. **Vinny, el asistente de compras con IA.** Usa la API de **Gemini**
    (Google AI Studio, plan gratuito, modelo `gemini-flash-lite-latest`) con
@@ -10,6 +10,7 @@ Microservicio en **Python (FastAPI)** con dos funciones:
    de Banxico y, si el cliente inició sesión, consulta el estado de sus pedidos.
 2. **Reseñas de productos.** Calificación de 1 a 5 estrellas, con la etiqueta
    "compra verificada" cuando el cliente tiene un pedido pagado de ese producto.
+3. **Servidor MCP** en `/mcp` (ver abajo).
 
 Las conversaciones y las reseñas viven en **MongoDB**; los productos, pedidos y
 usuarios siguen en PostgreSQL y se consultan a través del backend GraphQL.
@@ -55,6 +56,19 @@ proxy de la web la conoce. La sesión del cliente llega como `Authorization: Bea
 | POST | `/productos/{id}/resenas` | Crea o reemplaza la reseña propia (sesión) |
 | DELETE | `/productos/{id}/resenas/mia` | Borra la reseña propia (sesión) |
 
+## Servidor MCP
+
+`app/mcp_publico.py` publica en `/mcp` (Streamable HTTP, sin llave) las herramientas
+de solo lectura: `buscar_productos`, `listar_categorias`, `ver_producto` y
+`tipo_de_cambio`. Las de pedidos no se publican porque necesitan la sesión del cliente.
+
+Probarlo con MCP Inspector (transporte *Streamable HTTP*, URL
+`https://vinylink-7f-agente.onrender.com/mcp`):
+
+```powershell
+npx @modelcontextprotocol/inspector
+```
+
 ## Correr en local
 
 ```powershell
@@ -85,4 +99,4 @@ APIs de Gemini y Claude y el backend GraphQL, y usan MongoDB en memoria
 (`mongomock`). Revisan la forma exacta de las peticiones (modelo, herramientas,
 historial con firmas de pensamiento), los permisos de pedidos, los bloqueos,
 el límite de mensajes, llaves inválidas, cuota agotada y el modo básico, y el
-ciclo completo de reseñas (32 pruebas).
+ciclo completo de reseñas (35 pruebas).

@@ -9,6 +9,7 @@ que agrega el proxy de la web; sin ella el cliente es anónimo):
   GET    /productos/{id}/resenas        reseñas y calificación promedio
   POST   /productos/{id}/resenas        crea o reemplaza la reseña propia (sesión)
   DELETE /productos/{id}/resenas/mia    borra la reseña propia (sesión)
+  POST   /mcp                           servidor MCP público (ver mcp_publico.py)
 """
 
 import asyncio
@@ -25,11 +26,13 @@ from google.genai import types as gtipos
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.routing import Route
 
 from . import resenas
 from .agente import Agente, ErrorAgente
 from .config import config
 from .db import conectar, crear_indices
+from .mcp_publico import crear_mcp
 from .tienda import ClienteTienda
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -63,7 +66,9 @@ async def ciclo_de_vida(app: FastAPI):
     app.state.tienda = ClienteTienda(http)
     app.state.agente = Agente(db, app.state.tienda, cliente, gemini)
     app.state.limites = defaultdict(deque)
-    yield
+    mcp, app.state.mcp_app = crear_mcp(app.state.agente)
+    async with mcp.session_manager.run():
+        yield
     await http.aclose()
     if cliente is not None:
         await cliente.close()
@@ -122,6 +127,17 @@ def exigir_sesion(usuario: dict | None) -> dict:
     return usuario
 
 
+
+
+# ------------------------------------------------------------ MCP
+class _RutaMCP:
+    """Pasa /mcp a la aplicación MCP que se creó al arrancar."""
+
+    async def __call__(self, scope, receive, send):
+        await scope["app"].state.mcp_app(scope, receive, send)
+
+
+app.router.routes.append(Route("/mcp", _RutaMCP()))
 
 
 # ------------------------------------------------------------ rutas
