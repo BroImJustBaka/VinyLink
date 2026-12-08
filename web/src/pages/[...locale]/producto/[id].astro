@@ -94,6 +94,7 @@ const jsonLd = producto && {
             imagen: producto.imagen,
           }}
         />
+        <h2 class="sr-only">{locale === "en" ? "Customer opinions" : "Opiniones de clientes"}</h2>
         <Resenas client:visible productoId={String(producto.id)} conSesion={!!Astro.locals.user} locale={locale} />
       </article>
     )
