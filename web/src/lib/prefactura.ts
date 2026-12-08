@@ -27,7 +27,8 @@ export async function descargarPrefactura({ tienda, user, envio, cotizacion, ren
   const DER = 198;
   const ahora = new Date();
   // Folio informativo: fecha y hora hasta el segundo. No se guarda en la base.
-  const folio = `PF-${ahora.toISOString().replace(/\D/g, "").slice(0, 14)}`;
+  // "sv-SE" da AAAA-MM-DD hh:mm:ss; misma zona horaria que la fecha impresa.
+  const folio = `PF-${ahora.toLocaleString("sv-SE", { timeZone: "America/Mexico_City" }).replace(/\D/g, "")}`;
   let y = 20;
 
   const salto = (alto: number) => {
