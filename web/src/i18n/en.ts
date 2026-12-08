@@ -39,6 +39,7 @@ export const en: Mensajes = {
     buscarEnTienda: "Search all store",
     aproximada: (q: string) => `No exact match for “${q}”. Here are the closest items.`,
     sinResultadosBusqueda: "No products match your search.",
+    productos: "Products",
     sinProductos: "This category has no products yet.",
   },
   buscar: {
@@ -53,6 +54,7 @@ export const en: Mensajes = {
     vacio: (q: string) => `Nothing found for “${q}”. Try another word or browse categories.`,
   },
   producto: {
+    verPagina: "View product page",
     verDetalle: (nombre: string) => `View details for ${nombre}`,
     disponibles: (n: number) => `${n} in stock`,
     sinStock: "Out of stock",

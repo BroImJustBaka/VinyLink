@@ -1,52 +1,99 @@
 // @ts-check
 // Archivo compartido: cambios solo por PR pequeño revisado por A.
 import { defineConfig } from 'astro/config';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { AstroPWAIntegration as AstroPWA } from '@vite-pwa/astro';
 
 import react from '@astrojs/react';
 import node from '@astrojs/node';
 
-/** @returns {import('astro').AstroIntegration} */
-function swPrecache() {
-  return {
-    name: 'vinylink-sw-precache',
-    hooks: {
-      'astro:build:done': async ({ dir }) => {
-        try {
-          // dir apunta a dist/server o dist/ en adaptador node; el cliente vive en ../client o ./client
-          const outDir = fileURLToPath(dir);
-          const candidatos = [path.join(outDir, 'client'), path.resolve(outDir, '../client')];
-          let clientDir = null;
-          for (const c of candidatos) {
-            try {
-              await fs.access(path.join(c, '_astro'));
-              clientDir = c;
-              break;
-            } catch {
-              // probar siguiente candidato
-            }
-          }
-          if (!clientDir) return;
-          const archivos = await fs.readdir(path.join(clientDir, '_astro'));
-          const excluir = /^(AvisosAdmin|Grafica|tooltip-graficas|links\.astro|_id_\.astro)/;
-          const assets = archivos
-            .filter((f) => /\.(js|css|woff2)$/.test(f) && !excluir.test(f))
-            .map((f) => `/_astro/${f}`);
-          await fs.writeFile(path.join(clientDir, 'sw-precache.json'), JSON.stringify(assets), 'utf8');
-        } catch {
-          // Si no existe _astro, el SW igual precarga el shell estático de public/.
-        }
+// PWA: @vite-pwa/astro genera /manifest.webmanifest y compila src/sw.js,
+// inyectándole la lista de archivos a precargar (self.__WB_MANIFEST).
+const pwa = AstroPWA({
+  strategies: 'buildSW',
+  filename: 'sw.js',
+  injectRegister: false, // lo registra Layout.astro
+  includeManifestIcons: false,
+  includeManifestShortcutIcons: false,
+  manifest: {
+    "id": "/",
+    "name": "VinyLink — Tienda de discos",
+    "short_name": "VinyLink",
+    "description": "Discos de vinilo, audífonos e instrumentos musicales. Compra con tarjeta, OXXO, SPEI o PayPal y pregúntale a Vinny, el asistente con IA.",
+    "lang": "es-MX",
+    "dir": "ltr",
+    "start_url": "/?origen=app",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#f3ebdd",
+    "theme_color": "#242321",
+    "categories": [
+      "shopping",
+      "music"
+    ],
+    "icons": [
+      {
+        "src": "/iconos/icono-192.png",
+        "sizes": "192x192",
+        "type": "image/png",
+        "purpose": "any"
       },
-    },
-  };
-}
+      {
+        "src": "/iconos/icono-512.png",
+        "sizes": "512x512",
+        "type": "image/png",
+        "purpose": "any"
+      },
+      {
+        "src": "/iconos/icono-maskable-512.png",
+        "sizes": "512x512",
+        "type": "image/png",
+        "purpose": "maskable"
+      },
+      {
+        "src": "/favicon.svg",
+        "sizes": "any",
+        "type": "image/svg+xml",
+        "purpose": "any"
+      }
+    ],
+    "shortcuts": [
+      {
+        "name": "Mi carrito",
+        "url": "/carrito",
+        "icons": [
+          {
+            "src": "/iconos/icono-192.png",
+            "sizes": "192x192"
+          }
+        ]
+      },
+      {
+        "name": "Mis pedidos",
+        "url": "/perfil",
+        "icons": [
+          {
+            "src": "/iconos/icono-192.png",
+            "sizes": "192x192"
+          }
+        ]
+      }
+    ]
+  },
+  buildSW: {
+    swSrc: 'src/sw.js',
+    globPatterns: ['_astro/*.{js,css,woff2}', 'iconos/*.png', 'favicon.{ico,svg}', 'offline.{css,js}'],
+    // El panel de administración no se precarga en el teléfono del cliente.
+    globIgnores: ['**/AvisosAdmin*', '**/Grafica*', '**/tooltip-graficas*', '**/links.astro*', '**/_id_.astro*', '**/jspdf*', '**/html2canvas*', '**/purify*', '**/index.es*'],
+  },
+});
 
 // https://astro.build/config
 export default defineConfig({
+  // Dominio público: canonical, Open Graph, hreflang y sitemap.
+  site: 'https://vinylink-7f.onrender.com',
   output: 'server',
-  integrations: [react(), swPrecache()],
+  integrations: [react(), pwa],
 
   // Modo middleware: server.mjs monta el SSR en Express con compresión y
   // caché de archivos estáticos (ver ese archivo).

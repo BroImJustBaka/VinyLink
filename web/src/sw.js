@@ -2,31 +2,24 @@
 //
 // Ciclo:
 //  - install: precache del shell (HTML, CSS, JS, manifest e íconos) + bundles
-//    construidos en /sw-precache.json + self.skipWaiting().
+//    que inyecta @vite-pwa/astro en self.__WB_MANIFEST + self.skipWaiting().
 //  - activate: limpieza de versiones anteriores de caché + self.clients.claim().
 //  - fetch:
 //      · Cache-first para assets (/_astro/*, /img, /imagenes/*, /iconos/*, CSS, JS, fuentes).
-//      · Network-first para catálogo y fichas visitadas (/, /en, /categoria/*, /buscar, /carrito):
+//      · Network-first para catálogo y fichas visitadas (/, /en, /categoria/*, /producto/*, /buscar, /carrito):
 //        guarda cada visita en caché y, sin red, devuelve la versión guardada.
 //      · Respaldo /offline.html cuando no hay red ni copia guardada.
 //      · Nunca cachea rutas privadas (/api/*, /admin/*, /checkout, /pedido, /perfil, /login, etc.).
 
-const VERSION = "vinylink-v6";
+const VERSION = "vinylink-v7";
 const SHELL = `${VERSION}-shell`;
 const ASSETS = `${VERSION}-assets`;
 const PAGINAS = `${VERSION}-paginas`;
 
+// Lista generada al compilar por @vite-pwa/astro (shell: JS, CSS, fuentes,
+// íconos y la página offline). El manifest se agrega aparte.
 const PRECARGA = [
-  "/offline.html",
-  "/offline.css",
-  "/offline.js",
-  "/manifest.webmanifest",
-  "/favicon.svg",
-  "/favicon.ico",
-  "/iconos/icono-192.png",
-  "/iconos/icono-512.png",
-  "/iconos/icono-maskable-512.png",
-  "/iconos/apple-touch-icon.png",
+  ...new Set(["/manifest.webmanifest", "/offline.html", ...(self.__WB_MANIFEST || []).map((e) => "/" + e.url.replace(/^\//, ""))]),
 ];
 
 const MAXIMO_ASSETS = 120;
@@ -38,19 +31,6 @@ self.addEventListener("install", (evento) => {
     (async () => {
       const shell = await caches.open(SHELL);
       await shell.addAll(PRECARGA);
-
-      // En producción, precarga también los bundles JS/CSS/fuentes de Astro.
-      try {
-        const res = await fetch("/sw-precache.json", { cache: "no-store" });
-        if (res.ok) {
-          const extras = await res.json();
-          if (Array.isArray(extras) && extras.length > 0) {
-            await shell.addAll(extras);
-          }
-        }
-      } catch {
-        /* En modo dev no existe sw-precache.json */
-      }
 
       // Precarga optimista de la portada en es/en (si el backend responde).
       const paginas = await caches.open(PAGINAS);

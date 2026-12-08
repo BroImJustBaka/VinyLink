@@ -13,7 +13,7 @@ const numero = pedido && /^\d+$/.test(pedido) ? pedido : null;
 <Layout title={tr.titulo}>
   <section class="no-encontrado">
     <p class="no-encontrado__codigo" aria-hidden="true">✓</p>
-    <h2>{tr.titulo}</h2>
+    <h1>{tr.titulo}</h1>
     <p class="muted">
       {numero ? tr.recibimosPedido(numero) : tr.recibimosGenerico} {tr.oxxoNota}
     </p>

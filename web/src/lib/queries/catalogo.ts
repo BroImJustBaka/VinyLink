@@ -31,6 +31,25 @@ export const QUERY_CATEGORIA = `
   }
 `;
 
+export const QUERY_PRODUCTO = `
+  query Producto($id: ID!) {
+    producto(id: $id) {
+      id
+      nombre
+      descripcion
+      precio
+      stock
+      imagen
+      sku
+      activo
+      categoria {
+        id
+        nombre
+      }
+    }
+  }
+`;
+
 // Búsqueda del TopBar. Sin categoriaId busca en toda la tienda. El backend
 // ignora acentos y mayúsculas, acepta palabras a medias y, si no encuentra
 // nada exacto, regresa lo más parecido con aproximada: true.

@@ -34,7 +34,7 @@ if (q) {
 
   <section>
     <a class="btn btn--link" href={rutaEnIdioma(locale, "")}>{tr.categoria.volver}</a>
-    <h2>{q ? tr.buscar.encabezadoConQuery(q) : tr.buscar.encabezado}</h2>
+    <h1>{q ? tr.buscar.encabezadoConQuery(q) : tr.buscar.encabezado}</h1>
 
     {!q && <p class="muted">{tr.buscar.instruccion}</p>}
 

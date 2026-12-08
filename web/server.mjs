@@ -16,7 +16,7 @@ app.use(
     index: false,
     maxAge: "1d",
     setHeaders(res, ruta) {
-      if (/[\\/](sw\.js|sw-precache\.json|manifest\.webmanifest)$/.test(ruta)) {
+      if (/[\\/](sw\.js|manifest\.webmanifest)$/.test(ruta)) {
         res.setHeader("Cache-Control", "no-cache");
       }
     },

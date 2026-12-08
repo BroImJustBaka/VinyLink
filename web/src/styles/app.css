@@ -296,6 +296,7 @@ a.topbar__admin {
 }
 
 /* --- Section headings --- */
+.app__main > section > h1,
 .app__main > section > h2,
 .app__main > h2 {
   font-size: 1.55rem;
@@ -983,7 +984,7 @@ a.btn:not(.btn--link) {
   gap: 12px;
   margin-top: 8px;
 }
-.pedido-view__cabecera h2 {
+.pedido-view__cabecera h1 {
   margin: 0;
 }
 .pedido-view > .muted {
@@ -1203,7 +1204,8 @@ a.btn:not(.btn--link) {
   .hero p {
     font-size: 1.05rem;
   }
-  .app__main > section > h2,
+  .app__main > section > h1,
+.app__main > section > h2,
   .app__main > h2 {
     font-size: 1.7rem;
   }
@@ -1305,4 +1307,31 @@ a.btn:not(.btn--link) {
   body {
     overscroll-behavior-y: contain;
   }
+}
+
+/* Ficha de producto y tarjetas como enlace */
+a.card {
+  color: inherit;
+  text-decoration: none;
+}
+.ficha {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 420px;
+}
+.ficha h1 {
+  margin: 0;
+}
+.ficha__foto {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.ficha__compra {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }

@@ -24,19 +24,33 @@ interface Props {
   title?: string;
   description?: string;
   conAlternos?: boolean;
+  imagenSocial?: string;
+  tipoSocial?: "website" | "product";
+  jsonLd?: Record<string, unknown>;
 }
 
 const { locale } = Astro.locals;
 const tr = t(locale);
-const { title, description = tr.meta.descripcion, conAlternos } = Astro.props;
+const {
+  title,
+  description = tr.meta.descripcion,
+  conAlternos,
+  imagenSocial = "/iconos/icono-512.png",
+  tipoSocial = "website",
+  jsonLd,
+} = Astro.props;
+const tituloPagina = title ? `${title} ${tr.meta.sufijo}` : tr.meta.tituloBase;
+// URL oficial: dominio público (site en astro.config) sin parámetros.
+const canonica = new URL(Astro.url.pathname, Astro.site).href;
+const imagenAbsoluta = new URL(imagenSocial, Astro.site).href;
 
 const esAdmin = Astro.url.pathname.startsWith("/admin");
 // El asistente es para clientes: no aparece en el panel admin.
 const conAsistente = !esAdmin;
 const mostrarAlternos = conAlternos ?? (!esAdmin && !Astro.url.pathname.endsWith("/404"));
 
-const hrefEs = new URL(cambiarIdiomaUrl(Astro.url, "es"), Astro.url.origin).href;
-const hrefEn = new URL(cambiarIdiomaUrl(Astro.url, "en"), Astro.url.origin).href;
+const hrefEs = new URL(cambiarIdiomaUrl(Astro.url, "es"), Astro.site).href;
+const hrefEn = new URL(cambiarIdiomaUrl(Astro.url, "en"), Astro.site).href;
 ---
 
 <!doctype html>
@@ -44,8 +58,22 @@ const hrefEn = new URL(cambiarIdiomaUrl(Astro.url, "en"), Astro.url.origin).href
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>{title ? `${title} ${tr.meta.sufijo}` : tr.meta.tituloBase}</title>
+    <title>{tituloPagina}</title>
     <meta name="description" content={description} />
+    <link rel="canonical" href={canonica} />
+    <meta property="og:site_name" content="VinyLink" />
+    <meta property="og:type" content={tipoSocial} />
+    <meta property="og:title" content={tituloPagina} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonica} />
+    <meta property="og:image" content={imagenAbsoluta} />
+    <meta property="og:locale" content={locale === "en" ? "en_US" : "es_MX"} />
+    <meta name="twitter:card" content="summary_large_image" />
+    {
+      jsonLd && (
+        <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, "\\u003c")} />
+      )
+    }
     <meta name="theme-color" content="#242321" />
     {
       mostrarAlternos && (

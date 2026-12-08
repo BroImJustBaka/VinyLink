@@ -5,3 +5,5 @@ Disallow: /checkout
 Disallow: /pedido/
 Disallow: /perfil
 Allow: /
+
+Sitemap: https://vinylink-7f.onrender.com/sitemap.xml

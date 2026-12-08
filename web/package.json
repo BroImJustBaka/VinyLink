@@ -40,6 +40,7 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@types/node": "24.19.1",
+    "@vite-pwa/astro": "^2.0.5",
     "typescript": "^6.0.3"
   }
 }

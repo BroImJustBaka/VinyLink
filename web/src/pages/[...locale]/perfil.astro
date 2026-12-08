@@ -74,7 +74,7 @@ const piezas = (p: Pedido) => p.detalles.reduce((acc, d) => acc + d.cantidad, 0)
 
 <Layout title={pf.titulo}>
   <section class="perfil-view">
-    <h2>{pf.bienvenido(cuenta?.me.nombre ?? usuario.nombre)}</h2>
+    <h1>{pf.bienvenido(cuenta?.me.nombre ?? usuario.nombre)}</h1>
     <p class="muted">
       {usuario.email}
       {esPersonal(usuario) && ` · ${NOMBRES_ROL[usuario.rol as keyof typeof NOMBRES_ROL] ?? usuario.rol}`}

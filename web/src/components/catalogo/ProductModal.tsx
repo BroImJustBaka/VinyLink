@@ -46,6 +46,9 @@ export default function ProductModal({ conSesion = false, locale = "es" }: Props
     function onClick(e: MouseEvent) {
       const tarjeta = (e.target as Element | null)?.closest?.<HTMLElement>("[data-producto]");
       if (!tarjeta?.dataset.producto) return;
+      // Ctrl/Cmd/clic central abren la ficha en otra pestaña, como cualquier enlace.
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
       setProducto(JSON.parse(tarjeta.dataset.producto) as ProductoVista);
       setCantidad(1);
     }
@@ -125,6 +128,9 @@ export default function ProductModal({ conSesion = false, locale = "es" }: Props
                 height={420}
               />
               <h2>{producto.nombre}</h2>
+              <a className="btn btn--link" href={rutaEnIdioma(locale, `producto/${producto.id}`)}>
+                {tr.producto.verPagina}
+              </a>
               <p className="muted">{producto.descripcion}</p>
               <p className="precio">
                 {dinero(producto.precio, locale)}

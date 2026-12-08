@@ -20,6 +20,7 @@ const registroUrl = `${rutaEnIdioma(locale, "registro")}${query}`;
 ---
 
 <section class="auth-form">
+  <h1 class="sr-only">{modo === "login" ? tr.auth.iniciarSesion : tr.auth.crearCuenta}</h1>
   <div class="auth-form__tabs">
     <a
       class={`btn ${modo === "login" ? "btn--primario" : "btn--link"}`}

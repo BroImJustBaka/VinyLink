@@ -1,0 +1,101 @@
+---
+// Ficha de producto con URL propia (/producto/[id] o /en/producto/[id]).
+// Es la versión indexable del modal: un h1, datos estructurados y Open Graph.
+import Layout from "../../../layouts/Layout.astro";
+import Sidebar from "../../../components/catalogo/Sidebar.astro";
+import ErrorBox from "../../../components/catalogo/ErrorBox.astro";
+import ComprarProducto from "../../../components/catalogo/ComprarProducto.tsx";
+import Resenas from "../../../components/catalogo/Resenas.tsx";
+import { graphqlServer } from "../../../lib/graphql";
+import { QUERY_PRODUCTO } from "../../../lib/queries/catalogo.ts";
+import { imagen, srcsetDe } from "../../../lib/imagen.ts";
+import { dinero } from "../../../lib/formato.ts";
+import { rutaEnIdioma, t } from "../../../i18n/index.ts";
+import { traducirCategoria, traducirProducto } from "../../../i18n/catalogo.ts";
+
+const { locale } = Astro.locals;
+const tr = t(locale);
+
+let datos = null;
+let error: string | null = null;
+try {
+  ({ producto: datos } = await graphqlServer(Astro.cookies, QUERY_PRODUCTO, { id: Astro.params.id }));
+} catch (err) {
+  error = (err as Error).message;
+  Astro.response.status = 502;
+}
+
+if (!error && !datos?.activo) return Astro.rewrite("/404");
+
+const producto = datos ? traducirProducto(datos, locale) : null;
+const categoria = datos ? traducirCategoria(datos.categoria, locale) : null;
+const absoluta = (ruta: string) => new URL(ruta, Astro.site).href;
+const jsonLd = producto && {
+  "@context": "https://schema.org",
+  "@type": "Product",
+  name: producto.nombre,
+  description: producto.descripcion,
+  image: [absoluta(imagen(producto.imagen, 840))],
+  sku: producto.sku ?? String(producto.id),
+  category: categoria!.nombre,
+  offers: {
+    "@type": "Offer",
+    url: absoluta(Astro.url.pathname),
+    price: producto.precio.toFixed(2),
+    priceCurrency: "MXN",
+    availability: `https://schema.org/${producto.stock > 0 ? "InStock" : "OutOfStock"}`,
+  },
+};
+---
+
+<Layout
+  title={producto?.nombre ?? tr.nav.categorias}
+  description={producto ? `${producto.nombre}: ${producto.descripcion}`.slice(0, 160) : undefined}
+  imagenSocial={producto ? imagen(producto.imagen, 840) : undefined}
+  tipoSocial="product"
+  jsonLd={jsonLd ?? undefined}
+>
+  <Fragment slot="sidebar"><Sidebar /></Fragment>
+
+  {error && <ErrorBox mensaje={tr.categoria.error(error)} />}
+
+  {
+    producto && categoria && (
+      <article class="ficha">
+        <a class="btn btn--link" href={rutaEnIdioma(locale, `categoria/${categoria.id}`)}>
+          ← {categoria.nombre}
+        </a>
+        <img
+          class="ficha__foto"
+          src={imagen(producto.imagen, 420)}
+          srcset={srcsetDe(producto.imagen, [420, 600, 840])}
+          sizes="(max-width: 480px) 90vw, 420px"
+          alt={producto.nombre}
+          width="420"
+          height="420"
+          fetchpriority="high"
+          decoding="async"
+        />
+        <h1>{producto.nombre}</h1>
+        <p class="muted">{producto.descripcion}</p>
+        <p class="precio">{dinero(producto.precio, locale)}</p>
+        <p class="muted">
+          {producto.stock > 0 ? tr.producto.disponibles(producto.stock) : tr.producto.sinStock}
+        </p>
+        <ComprarProducto
+          client:load
+          locale={locale}
+          producto={{
+            id: producto.id,
+            nombre: producto.nombre,
+            descripcion: producto.descripcion,
+            precio: producto.precio,
+            stock: producto.stock,
+            imagen: producto.imagen,
+          }}
+        />
+        <Resenas client:visible productoId={String(producto.id)} conSesion={!!Astro.locals.user} locale={locale} />
+      </article>
+    )
+  }
+</Layout>

@@ -36,6 +36,7 @@ export const es = {
     buscarEnTienda: "Buscar en toda la tienda",
     aproximada: (q: string) => `No encontramos exactamente “${q}”. Estos son los más parecidos.`,
     sinResultadosBusqueda: "No hay productos que coincidan con la búsqueda.",
+    productos: "Productos",
     sinProductos: "Esta categoría todavía no tiene productos.",
   },
   buscar: {
@@ -50,6 +51,7 @@ export const es = {
     vacio: (q: string) => `No encontramos nada con “${q}”. Prueba con otra palabra o explora las categorías.`,
   },
   producto: {
+    verPagina: "Ver página del producto",
     verDetalle: (nombre: string) => `Ver detalle de ${nombre}`,
     disponibles: (n: number) => `${n} disponibles`,
     sinStock: "Sin stock",

@@ -3,7 +3,7 @@
 // La tarjeta se renderiza en el servidor. Al hacer click, la isla
 // ProductModal (que escucha los clicks en [data-producto]) abre el detalle.
 import { imagen, srcsetDe } from "../../lib/imagen.ts";
-import { t } from "../../i18n/index.ts";
+import { rutaEnIdioma, t } from "../../i18n/index.ts";
 import { traducirProducto } from "../../i18n/catalogo.ts";
 
 interface Props {
@@ -34,13 +34,7 @@ const datos = JSON.stringify({
 });
 ---
 
-<button
-  type="button"
-  class="card"
-  data-producto={datos}
-  aria-haspopup="dialog"
-  aria-label={tr.producto.verDetalle(producto.nombre)}
->
+<a class="card" href={rutaEnIdioma(locale, `producto/${producto.id}`)} data-producto={datos}>
   {numero && <span class="card__numero">{numero}</span>}
   <img
     src={imagen(producto.imagen, 300)}
@@ -57,4 +51,4 @@ const datos = JSON.stringify({
   <p class="muted">
     {producto.stock > 0 ? tr.producto.disponibles(producto.stock) : tr.producto.sinStock}
   </p>
-</button>
+</a>

@@ -30,4 +30,5 @@ Puntos a destacar:
   contra SSRF, caché en memoria y un recuadro neutro si el sitio original falla.
 - `src/pages/api/agente/[...ruta].ts`: proxy hacia el agente con lista de rutas
   permitidas; agrega el token de la sesión y la clave interna.
-- `public/sw.js` y `public/manifest.webmanifest`: la PWA.
+- `src/sw.js` y el bloque `AstroPWA` de `astro.config.mjs` (manifiesto): la PWA con `@vite-pwa/astro`.
+- `src/pages/[...locale]/producto/[id].astro` y `src/pages/sitemap.xml.ts`: SEO (JSON-LD Product y sitemap).
