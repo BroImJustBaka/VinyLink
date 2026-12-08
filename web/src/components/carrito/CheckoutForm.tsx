@@ -30,6 +30,7 @@ import {
   type ResultadoPago,
   type UsuarioSesion,
 } from "../../lib/tipos.ts";
+import { descargarPrefactura, type DatosTienda } from "../../lib/prefactura.ts";
 import { rutaEnIdioma, t, type Locale } from "../../i18n/index.ts";
 import { traducirTextoCatalogo } from "../../i18n/catalogo.ts";
 
@@ -112,6 +113,7 @@ interface Props {
   pagos?: ConfigPagos | null;
   errorConfig?: string | null;
   direcciones?: DireccionGuardada[];
+  tienda?: DatosTienda;
   locale?: Locale;
 }
 
@@ -129,6 +131,7 @@ export default function CheckoutForm({
   pagos = null,
   errorConfig = null,
   direcciones = [],
+  tienda = { nombreTienda: "VinyLink", emailContacto: "" },
   locale = "es",
 }: Props) {
   const items = useCartStore((s) => s.items);
@@ -367,6 +370,29 @@ export default function CheckoutForm({
             </p>
           )}
           {user && <p className="muted">{ch.comprandoComo(user.nombre, user.email)}</p>}
+          <button
+            className="btn btn--chico"
+            type="button"
+            disabled={!cotizacion}
+            style={{ marginTop: "0.75rem" }}
+            onClick={() =>
+              cotizacion &&
+              descargarPrefactura({
+                tienda,
+                user,
+                envio,
+                cotizacion,
+                locale,
+                renglones: items.map((it) => ({
+                  nombre: traducirTextoCatalogo(it.nombre, locale),
+                  cantidad: it.cantidad,
+                  precio: it.precio,
+                })),
+              })
+            }
+          >
+            {ch.prefactura.boton}
+          </button>
         </aside>
       </div>
     </section>

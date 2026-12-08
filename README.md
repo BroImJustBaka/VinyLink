@@ -124,6 +124,7 @@ web/                      Frontend Astro (SSR con @astrojs/node) y PWA
 agente/                   Asistente con IA y reseñas (Python + FastAPI + MongoDB), ver agente/README.md
 render.yaml               despliegue de los tres servicios en Render
 db.sql                    esquema y datos semilla (idempotente)
+replica.sql               réplica de la base (esquema + catálogo actual) para una base vacía
 ```
 
 ## Cómo funciona
@@ -144,6 +145,20 @@ db.sql                    esquema y datos semilla (idempotente)
   (`{ id, nombre, email, rol } | null`). Carrito y pedidos usan
   `requireUser`; crear, editar o borrar productos y listar todos los pedidos
   usan `requireAdmin`. Un pedido ajeno se responde igual que uno inexistente.
+
+## Réplica de la base de datos
+
+`replica.sql` recrea la base en un PostgreSQL **vacío** (por ejemplo, un proyecto
+nuevo de Neon): pega el archivo en el SQL Editor o ejecuta
+
+```bash
+psql "postgresql://usuario:password@host/base" -v ON_ERROR_STOP=1 -f replica.sql
+```
+
+Trae las tablas, los índices, las cuentas de prueba y el catálogo (categorías,
+productos, cupones, configuración y proveedores). No incluye datos de clientes
+(usuarios reales, pedidos, pagos ni direcciones) ni las reseñas de MongoDB. Para
+regenerarlo con el catálogo de tu base: `cd back && npm run exportar-bd`.
 
 ## Cómo correrlo
 

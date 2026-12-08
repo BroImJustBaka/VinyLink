@@ -3,7 +3,7 @@
 import Layout from "../../layouts/Layout.astro";
 import CheckoutForm from "../../components/carrito/CheckoutForm.tsx";
 import { graphqlServer } from "../../lib/graphql";
-import { QUERY_CONFIG_PAGOS, QUERY_MIS_DIRECCIONES } from "../../lib/queries/pagos.ts";
+import { QUERY_CONFIG_PAGOS, QUERY_DATOS_TIENDA, QUERY_MIS_DIRECCIONES } from "../../lib/queries/pagos.ts";
 import type { ConfigPagos, DireccionGuardada } from "../../lib/tipos.ts";
 import { t } from "../../i18n/index.ts";
 
@@ -25,6 +25,12 @@ try {
 } catch {
   // Sin libreta el checkout funciona igual: se escribe la dirección a mano.
 }
+let tienda = { nombreTienda: "VinyLink", emailContacto: "" };
+try {
+  ({ configuracionTienda: tienda } = await graphqlServer(Astro.cookies, QUERY_DATOS_TIENDA));
+} catch {
+  // La prefactura sale con el nombre por defecto.
+}
 ---
 
 <Layout title={tr.checkout.titulo}>
@@ -34,6 +40,7 @@ try {
     pagos={pagos}
     errorConfig={errorConfig}
     direcciones={direcciones}
+    tienda={tienda}
     locale={locale}
   />
 </Layout>

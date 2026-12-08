@@ -6,6 +6,7 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
+    "exportar-bd": "node scripts/exportar-bd.mjs",
     "dev": "node --watch src/index.js",
     "probar-pagos": "node --experimental-test-module-mocks --no-warnings=ExperimentalWarning pruebas/probar-pagos.mjs",
     "probar-backoffice": "node --experimental-test-module-mocks --no-warnings=ExperimentalWarning pruebas/probar-backoffice.mjs",

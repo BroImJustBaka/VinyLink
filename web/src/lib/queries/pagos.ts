@@ -80,6 +80,13 @@ export const QUERY_COTIZAR = `
   }
 `;
 
+// Datos de la tienda para el encabezado de la prefactura.
+export const QUERY_DATOS_TIENDA = `
+  query DatosTienda {
+    configuracionTienda { nombreTienda emailContacto }
+  }
+`;
+
 export const QUERY_MIS_DIRECCIONES = `
   query MisDirecciones {
     misDirecciones { id nombre telefono calle colonia ciudad estado cp referencias }

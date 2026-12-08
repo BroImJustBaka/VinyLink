@@ -165,6 +165,20 @@ export const en: Mensajes = {
     errCiudad: "Enter the city or municipality.",
     errEstado: "Enter the state.",
     errCp: "Postal code must have 5 digits.",
+    prefactura: {
+      boton: "Download pro forma invoice (PDF)",
+      titulo: "PRO FORMA INVOICE",
+      folio: "No.",
+      fecha: "Date",
+      cliente: "Customer",
+      sinSesion: "Not signed in",
+      enviarA: "Ship to",
+      cantidad: "Qty",
+      producto: "Product",
+      precio: "Price",
+      importe: "Amount",
+      aviso: "For information only, not a tax invoice. Prices and stock may change until payment is confirmed.",
+    },
     metodos: {
       credito: {
         titulo: "Credit card",

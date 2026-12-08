@@ -162,6 +162,20 @@ export const es = {
     errCiudad: "Escribe la ciudad o municipio.",
     errEstado: "Escribe el estado.",
     errCp: "El código postal debe tener 5 dígitos.",
+    prefactura: {
+      boton: "Descargar prefactura (PDF)",
+      titulo: "PREFACTURA",
+      folio: "Folio",
+      fecha: "Fecha",
+      cliente: "Cliente",
+      sinSesion: "Sin iniciar sesión",
+      enviarA: "Enviar a",
+      cantidad: "Cant.",
+      producto: "Producto",
+      precio: "Precio",
+      importe: "Importe",
+      aviso: "Documento informativo sin validez fiscal. Precios y existencias sujetos a cambio hasta confirmar el pago.",
+    },
     metodos: {
       credito: {
         titulo: "Tarjeta de crédito",
