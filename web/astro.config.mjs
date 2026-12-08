@@ -93,6 +93,15 @@ export default defineConfig({
   // Dominio público: canonical, Open Graph, hreflang y sitemap.
   site: 'https://vinylink-7f.onrender.com',
   output: 'server',
+
+  // Idiomas: español sin prefijo (/carrito) e inglés bajo /en (/en/carrito).
+  i18n: {
+    defaultLocale: 'es',
+    locales: ['es', 'en'],
+    routing: {
+      prefixDefaultLocale: false,
+    },
+  },
   integrations: [react(), pwa],
 
   // Modo middleware: server.mjs monta el SSR en Express con compresión y
