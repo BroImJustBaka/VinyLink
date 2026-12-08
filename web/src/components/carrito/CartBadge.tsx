@@ -23,7 +23,7 @@ export default function CartBadge({ locale = "es" }: Props) {
   return (
     <a className="topbar__carrito" href={rutaEnIdioma(locale, "carrito")}>
       <span aria-hidden="true">🛒</span> <span>{tr.nav.carrito}</span>
-      {cantidadTotal > 0 && <span className="badge">{cantidadTotal}</span>}
+      <span aria-live="polite">{cantidadTotal > 0 && <span className="badge">{cantidadTotal}</span>}</span>
     </a>
   );
 }
